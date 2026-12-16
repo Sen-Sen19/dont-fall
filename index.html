@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Don't Fall!</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+
+    <!-- Main menu -->
+    <section class="screen is-active" id="screen-main">
+      <header class="hero">
+        <h1 class="title">DON'T FALL!</h1>
+        <p class="subtitle">A little jump. A lot of survival.</p>
+      </header>
+      <div class="menu-buttons">
+        <button class="btn btn-primary btn-big" id="btn-play" type="button">PLAY</button>
+        <button class="btn btn-big btn-pink" id="btn-solo" type="button">SOLO TEST</button>
+        <button class="btn btn-big btn-yellow" id="btn-wardrobe" type="button">WARDROBE <span class="coin-chip" id="menu-coins">🪙 0</span></button>
+        <button class="btn btn-big" id="btn-settings" type="button">SETTINGS</button>
+        <button class="btn btn-big btn-fs js-fs" id="btn-fullscreen-menu" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+          <span class="fs-label">Fullscreen</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Wardrobe: spend coins on hats -->
+    <section class="screen" id="screen-wardrobe">
+      <h2 class="screen-title">Wardrobe</h2>
+      <div class="wd-top">
+        <div class="wd-preview"><div class="vchar is-cheer" id="wd-preview"></div></div>
+        <div class="wd-coins">🪙 <b id="wd-coins">0</b><span class="muted small">Coins are saved on this device</span></div>
+      </div>
+      <div class="hat-grid" id="hat-grid"></div>
+      <button class="btn" id="btn-wd-back" type="button">BACK</button>
+    </section>
+
+    <!-- Multiplayer menu -->
+    <section class="screen" id="screen-multiplayer">
+      <h2 class="screen-title">Multiplayer</h2>
+
+      <div class="card name-card">
+        <label class="field-label" for="input-name">Your name</label>
+        <input class="input" id="input-name" type="text" placeholder="Player" autocomplete="off">
+      </div>
+
+      <div class="mp-grid">
+        <div class="card">
+          <h3>Create lobby</h3>
+          <p class="muted">Start a room and share the code with your friends.</p>
+          <button class="btn btn-primary btn-wide" id="btn-create" type="button">CREATE LOBBY</button>
+          <p class="error-text" id="create-error" role="alert"></p>
+        </div>
+
+        <div class="card">
+          <h3>Join lobby</h3>
+          <p class="muted">Got a room code? Type it in.</p>
+          <input class="input input-code" id="input-code" type="text" placeholder="ABCDE"
+                 autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code">
+          <button class="btn btn-pink btn-wide" id="btn-join" type="button">JOIN LOBBY</button>
+          <p class="error-text" id="join-error" role="alert"></p>
+        </div>
+      </div>
+
+      <button class="btn" id="btn-mp-back" type="button">BACK</button>
+    </section>
+
+    <!-- Lobby -->
+    <section class="screen" id="screen-lobby">
+      <div class="lobby-top card">
+        <div>
+          <span class="field-label">Room code</span>
+          <div class="room-code-row">
+            <span class="room-code" id="lobby-code">-----</span>
+            <button class="btn btn-small" id="btn-copy-code" type="button">Copy room code</button>
+          </div>
+        </div>
+        <span class="count-pill" id="lobby-count">1 / 8 players</span>
+      </div>
+
+      <div class="lobby-layout">
+        <div class="card">
+          <h3>Players</h3>
+          <ul class="player-list" id="player-list"></ul>
+        </div>
+
+        <div class="card side-card">
+          <h3>Your color</h3>
+          <div class="current-color">
+            <span class="row-swatch big" id="current-color-swatch"></span>
+            <span id="current-color-name">Pastel Red</span>
+          </div>
+          <div class="color-grid" id="color-grid"></div>
+
+          <button class="btn btn-ready btn-wide" id="btn-ready" type="button">I'M READY</button>
+
+          <div class="host-controls" id="host-controls" hidden>
+            <button class="btn btn-primary btn-wide" id="btn-start" type="button" disabled>START GAME</button>
+            <p class="muted small" id="start-hint"></p>
+          </div>
+          <p class="muted small" id="client-hint" hidden>Waiting for the host to start the game...</p>
+        </div>
+      </div>
+
+      <button class="btn btn-danger" id="btn-leave-lobby" type="button">LEAVE LOBBY</button>
+    </section>
+
+    <!-- Game -->
+    <section class="screen" id="screen-game">
+      <div class="game-bar">
+        <span class="muted small" id="game-hint"></span>
+        <div class="bar-actions">
+          <button class="btn btn-small btn-fs js-fs" id="btn-fullscreen" type="button" aria-pressed="false" aria-label="Fullscreen" title="Fullscreen">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+            <span class="fs-label">Fullscreen</span>
+          </button>
+          <button class="btn btn-small btn-danger" id="btn-leave-match" type="button">Leave match</button>
+        </div>
+      </div>
+
+      <div class="stage" id="stage">
+        <canvas id="game-canvas"></canvas>
+        <div class="quake-dark" id="quake-dark"></div>
+
+        <div class="hud hud-top">
+          <div class="pill-row">
+            <!-- The water / lava is the "timer": it pushes everybody up. -->
+            <div class="pill timer-pill">
+              <div class="timer-top">
+                <span id="hud-mode-icon"></span>
+                <span id="hud-mode-name"></span>
+                <span id="hud-time">--</span>
+              </div>
+              <div class="timer-bar"><div id="hud-time-bar"></div></div>
+            </div>
+            <!-- The mode of the moment (breeze, gravity, ice, speed...). Only shown when one is coming or running. -->
+            <div class="pill mode-pill" id="hud-wind" hidden></div>
+          </div>
+          <div class="pill scramble-pill" id="hud-scramble" hidden></div>
+          <div class="pill spectate-pill" id="hud-spectate" hidden>You fell! Watching the rest.</div>
+        </div>
+
+        <div class="hud hud-corner">
+          <div>Players <b id="hud-alive">0</b> / <span id="hud-total">0</span></div>
+          <div>Stage <b id="hud-round">1</b></div>
+          <div>Best <b id="hud-best">0</b></div>
+        </div>
+
+        <div class="hud hud-bottom">
+          <span><kbd>A</kbd> <kbd>&larr;</kbd> Left</span>
+          <span><kbd>D</kbd> <kbd>&rarr;</kbd> Right</span>
+          <span><kbd>Space</kbd> <kbd>&uarr;</kbd> Jump / climb</span>
+          <span><kbd>1</kbd>-<kbd>8</kbd> Emotes</span>
+        </div>
+
+        <!-- Quick emotes / pings (keys 1-6). The buttons are made in hud.js. -->
+        <div class="emote-bar" id="emote-bar" aria-label="Quick emotes"></div>
+
+        <div class="dim" id="transition"></div>
+
+        <div class="announce" id="announce" hidden>
+          <div class="announce-sub" id="announce-sub"></div>
+          <div class="announce-title" id="announce-title"></div>
+        </div>
+
+        <div class="center-card" id="round-card" hidden>
+          <h3 id="round-title"></h3>
+          <p id="round-text"></p>
+          <p class="muted" id="round-left"></p>
+        </div>
+
+        <div class="conn-banner" id="conn-banner" hidden>Connection is slow. Waiting for the host...</div>
+
+        <!-- Winner screen: its own full-screen scene, not a modal card -->
+        <div class="victory" id="over-card" hidden>
+          <div class="vic-confetti" id="vic-confetti" aria-hidden="true"></div>
+          <div class="vic-wallet" id="vic-wallet" hidden>🪙 <b id="vic-coins">0</b></div>
+          <div class="vic-head">
+            <h3 id="over-title"></h3>
+            <p id="over-sub"></p>
+          </div>
+          <div class="vic-scene">
+            <div class="podium" id="podium"></div>
+            <div class="vic-ground" id="awards"></div>
+          </div>
+          <div class="over-buttons">
+            <button class="btn btn-primary" id="btn-play-again" type="button">PLAY AGAIN</button>
+            <button class="btn" id="btn-return-lobby" type="button">RETURN TO LOBBY</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Touch controls (phones / tablets, shown during a match) -->
+  <div class="touch-controls" id="touch-controls" aria-hidden="true">
+    <div class="tc-group">
+      <button class="tc-btn tc-move" data-key="l" type="button" tabindex="-1" aria-label="Move left">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>
+      </button>
+      <button class="tc-btn tc-move" data-key="r" type="button" tabindex="-1" aria-label="Move right">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+      </button>
+    </div>
+    <button class="tc-btn tc-jump" data-key="j" type="button" tabindex="-1" aria-label="Jump">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 11l6-6 6 6"/></svg>
+      <span>JUMP</span>
+    </button>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

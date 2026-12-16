@@ -1,0 +1,251 @@
+// Shared settings and constants for Don't Fall!
+
+export const MAX_PLAYERS = 8;
+// TEMPORARY: solo testing. Set SOLO_TEST to false to need 2+ players again.
+export const SOLO_TEST = true;
+export const MIN_READY_TO_START = SOLO_TEST ? 1 : 2;   // ready players needed to start
+export const NAME_MAX_LENGTH = 14;
+
+export const ROOM_CODE_LENGTH = 5;
+// No I, O, 0, 1 so codes are easy to read out loud.
+export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const PEER_ID_PREFIX = 'dontfall-';
+
+export const CONNECT_TIMEOUT_MS = 10000;
+export const HELLO_TIMEOUT_MS = 5000;
+
+// `hex` is the pastel fill. `dark` is the darker shade (borders, markers).
+export const COLORS = [
+  { id: 'red',    name: 'Pastel Red',    hex: '#f4a6a6', dark: '#d46b6b' },
+  { id: 'blue',   name: 'Pastel Blue',   hex: '#a6c8f4', dark: '#6b96d4' },
+  { id: 'green',  name: 'Pastel Green',  hex: '#aee3b5', dark: '#6dba79' },
+  { id: 'yellow', name: 'Pastel Yellow', hex: '#f8e6a2', dark: '#d1b45a' },
+  { id: 'purple', name: 'Pastel Purple', hex: '#cdb8f1', dark: '#9b84cf' },
+  { id: 'pink',   name: 'Pastel Pink',   hex: '#f7bad8', dark: '#d681ac' },
+  { id: 'orange', name: 'Pastel Orange', hex: '#f8caa0', dark: '#d9964f' },
+  { id: 'cyan',   name: 'Pastel Cyan',   hex: '#a6e6ec', dark: '#5fb9c3' },
+];
+
+export const COLOR_BY_ID = Object.fromEntries(COLORS.map((c) => [c.id, c]));
+
+export function getColor(id) {
+  return COLOR_BY_ID[id] || COLORS[0];
+}
+
+// Network message types
+export const MSG = {
+  HELLO: 'hello',                  // client -> host: "I joined, my name is..."
+  SET_COLOR: 'setColor',           // client -> host
+  SET_READY: 'setReady',           // client -> host
+  LOBBY_STATE: 'lobbyState',       // host -> clients: full lobby snapshot
+  JOIN_REJECTED: 'joinRejected',   // host -> client
+  START_GAME: 'startGame',         // host -> clients
+  LOBBY_CLOSED: 'lobbyClosed',     // host -> clients
+  RETURN_TO_LOBBY: 'returnToLobby', // host -> clients: match is over, back to lobby
+  INPUT: 'input',                  // client -> host: keys being held
+  EMOTE: 'emote',                  // client -> host: "I send emote number k"
+  SNAPSHOT: 'snap',                // host -> clients: game state
+};
+
+// ---------- Gameplay settings (change these to tune the game) ----------
+
+export const WORLD = { w: 1280, h: 720, killY: 800 }; // fall below killY = out of the world
+export const PLAYER_SIZE = 34;
+
+export const GAME = {
+  INTRO_SECONDS: 5,        // stage start: 0-1 s spawn/chain, 1-3 s hazard reveal, 3-5 s get ready
+  PREP_SPAWN_END: 1,       // controls are locked until here (first stage only)
+  PREP_REVEAL_END: 3,      // hazard is rising into view between PREP_SPAWN_END and here
+  REST_SECONDS: 8,         // rest on the full-width platform after a stage is cleared
+  RESOLVE_SECONDS: 2,      // short pause after the last living player goes down, then the results
+  SHAKE_SECONDS: 1.1,
+  GO_FLASH_SECONDS: 0.8,
+
+  START_PLATFORM: { w: 1280, h: 22, y: 620 },   // the ground, and every rest platform, is full width
+  PLATFORM_H: 20,
+
+  STEP: 1 / 60,            // physics step
+  SNAPSHOT_EVERY: 3,       // send game state every 3 steps (20 per second)
+  INTERP_DELAY_MS: 100,    // clients draw other players this far in the past
+  INPUT_STALE_SECONDS: 1.5, // host ignores keys from a silent client after this
+  INPUT_HEARTBEAT_MS: 250,
+};
+
+// ---------- Stages: a tall climb, then a rest platform ----------
+export const STAGE = {
+  TIERS: 10,               // vertical steps per stage (taller steps now, so fewer of them keeps the stage about as tall)
+  EXTRA_CHANCE: 0.3,       // chance a tier gets a 2nd platform (0 = always 1, 1 = always 2). Lower = fewer platforms.
+  RESCUE_LEDGES: 2,        // small low ledges for swinging teammates (was 4)
+  GENTLE_TIERS: 6,         // stage 1 is a gentle tutorial: fewer steps, wider platforms, one platform per step, slow hazard
+  GENTLE_STEP: [78, 90],   // stage 1: smaller steps
+  GENTLE_SPEED: 0.5,       // stage 1: the hazard rises at this fraction of normal speed
+  TIER_STEP: [90, 108],    // px between tiers. A full-strength jump reaches ~129 px, so every step is a real jump (was 64-84: just spam jump)
+  SPEED_SCALE: 0.1,        // every stage the hazard is this much faster than stage 1 (stage 5 = 1.4x)
+  SPEED_MAX: 2,            // ... but never more than this many times the stage 1 speed
+};
+
+// Camera (client only; follows the team upward).
+export const CAMERA = {
+  RATE: 4,
+  TEAM_SPAN: 560,
+  TOP_MARGIN: 150,
+  LOCAL_MARGIN: 100,
+  ANCHOR: 0.62,        // while climbing, the team sits this far down the screen (0.5 = middle). Higher = more view ahead.
+  REST_ANCHOR: 0.80,   // stage cleared / next stage starting: the platform you stand on sits this far down (the climb is above)
+};
+
+// Platform kinds (the number is what travels in snapshots).
+export const PLATFORM_KIND = { NORMAL: 0, START: 1, SMALL: 2, MOVING: 3, SLIPPERY: 4, FRAGILE: 5 };
+
+// Player physical states (travel in snapshots).
+export const PSTATE = { GROUNDED: 0, AIRBORNE: 1, FALLING: 2, HANGING: 3, RECOVERING: 4, DEAD: 5 };
+
+// ---------- Chain ----------
+export const CHAIN = {
+  LINK_LENGTH: 140,       // hard maximum distance between two neighbours (px, centre to centre)
+  ITERATIONS: 8,          // solver passes per physics step
+  TENSION_SMOOTH: 0.10,   // seconds; smooths the measured tension
+  TAUT_AT: 0.97,          // distance / length above this looks "taut"
+  HEAVY_AT: 1.1,          // tension (in player weights) where the chain starts to rattle
+  CRITICAL_AT: 2.4,       // tension where it shakes hard and shows a warning
+  MAX_TENSION: 8,
+};
+
+// ---------- Weight, grip and movement penalties ----------
+export const WEIGHT = {
+  BASE: 1,                // every player's weight
+  DEAD: 0.25,             // weight multiplier of a drowned / burned player (deadweight)
+  DEAD_HOLD: 0.6,         // dead bodies grip the ground less (limp)
+  HOLD_CENTER: 7,         // grounded grip on the middle of a platform (higher = harder to drag)
+  HOLD_EDGE: 1.4,         // grounded grip right at a platform edge
+  EDGE_ZONE: 90,          // px from an edge over which grip ramps up
+  HOLD_LOAD_FALLOFF: 0.12, // grip shrinks as the load grows
+  SLIPPERY_HOLD: 0.4,     // grip multiplier on slippery platforms
+  LIFT_MASS: 3,           // how hard it is to lift a standing player upward with the chain
+  // load (in player weights carried through the chain) -> movement strength
+  STRENGTH_CURVE: [[0, 1], [1, 0.8], [2, 0.55], [3, 0.3], [4, 0.2]],
+  JUMP_EXPONENT: 0.5,     // jump speed scale = strength ^ this
+};
+
+// ---------- Rescue ----------
+export const CLIMB = {
+  SPEED: 470,             // upward kick per jump press (before weight penalty)
+  GRIP_SECONDS: 0.42,     // gravity is eased this long after a press (hand over hand)
+  GRIP_GRAVITY: 0.4,      // gravity multiplier during the grip
+  COOLDOWN: 0.22,
+  ANIM_SECONDS: 0.45,
+  REACTION: 1.0,          // how much of a climb kick is pushed back down on the player above
+  REEL: 0,                // px of chain taken in per press. 0 = the rope ALWAYS keeps its full length (was 34: the rope got shorter and longer by itself)
+  MIN_LEN: 56,            // the climber can never shorten a link below this
+  RELAX_SPEED: 300,       // px/s the link lets out again once nobody is hanging on it
+};
+export const SWING = {
+  ACCEL: 1100,            // sideways push while hanging
+  DECEL: 40,              // momentum stays when keys are released
+  MAX_SPEED: 430,
+  WIND_COUPLING: 2.0,     // extra airDecel per px/s of wind, so wind moves hanging players
+};
+
+// ---------- Rising hazard (water / lava) ----------
+export const HAZARD = {
+  START_OFFSET: 80,       // surface starts this far below the stage's ground platform
+  HIDE_OFFSET: 190,       // while hidden it sits this far below the ground (off screen)
+  SPEED0: 3.4,            // px/s at the start of a stage (was 2.4)
+  ACCEL: 0.09,            // px/s gained every second (was 0.06)
+  SINK_SPEED: 170,        // px/s the old liquid drains away during the rest
+  SUBMERGE: 0.5,          // body fraction under the surface that counts as "in" (standing / jumping players)
+  GRACE: 0.35,            // seconds in the liquid before such a player is out
+  TOUCH_DEPTH: 0,         // a hanging / falling player is out the moment the surface reaches their feet + this
+  DANGER_PX: 70,          // within this distance above the surface = "near hazard"
+};
+
+// ---------- Wind ----------
+export const WIND = {
+  FIRST_AT: 6,            // no wind before this many seconds into the round
+  GAP: [5, 10],           // idle seconds between events
+  KINDS: [
+    { id: 'breeze', speed: 38,  dur: [6, 10], warn: 0,   weight: 4 },
+    { id: 'strong', speed: 150, dur: [5, 8],  warn: 1.6, weight: 3 },
+    { id: 'gust',   speed: 430, dur: [0.9, 1.3], warn: 1.2, weight: 2 },
+  ],
+};
+
+// ---------- Control scramble (each player gets their own random remap, reshuffled every few seconds) ----------
+// ---------- Earthquake mode (shaking) and Blackout mode (darkness) ----------
+export const QUAKE = {
+  FIRST_AT: 3,            // calm seconds before the first quake / blackout of a stage
+  GAP: [4, 7],            // calm seconds between them
+  TREMOR: [3, 5],         // seconds of shaking
+  FADE_OUT: 0.8,          // seconds to go from normal to completely dark
+  HOLD: [0.8, 1.4],       // seconds it stays completely dark
+  FADE_IN: 0.8,           // seconds to come back to normal
+  DARK_MAX: 1,            // 1 = completely black, lower it (0.9) to keep a faint view
+  SHAKE_PX: 5,            // biggest screen offset (in world px) at full shake
+};
+
+// Rescue pickup: once per stage, when a teammate is down, a heart appears on a small crumbling ledge.
+export const RESCUE = {
+  MAX_PER_STAGE: 2,  // a second heart can appear after the first one was used, if somebody is still down
+  DELAY: 4,          // seconds after someone is down before it appears
+  LEDGE_W: 70,
+  SAFE_SECONDS: 1.5, // the revived player cannot be taken by the hazard for this long
+};
+
+// ---------- Quick emotes / pings ----------
+// Keys 1-8 (or the buttons on screen). `auto` emotes are only said by the game itself (never on a key).
+// The index in this list is what travels over the network.
+export const EMOTES = [
+  { id: 'wait',    icon: '✋', text: 'WAIT!' },
+  { id: 'jump',    icon: '⬆️', text: 'JUMP!' },
+  { id: 'pull',    icon: '🪢', text: 'PULL!' },
+  { id: 'help',    icon: '🆘', text: 'HELP!' },
+  { id: 'left',    icon: '⬅️', text: '' },
+  { id: 'right',   icon: '➡️', text: '' },
+  { id: 'nice',    icon: '👍', text: '' },
+  { id: 'haha',    icon: '😂', text: '' },
+  { id: 'rescued', icon: '💖', text: 'RESCUED!', auto: true },
+];
+export const EMOTE_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8'];   // key n -> EMOTES[n - 1]
+export const EMOTE = {
+  DURATION: 2.2,     // seconds a bubble stays over a head
+  COOLDOWN: 0.6,     // seconds between two emotes of the same player
+};
+
+// Fallen players are still chained to the team. They can swing their body left / right to help or to bother.
+export const GHOST = {
+  ACCEL: 900,        // sideways push in the air / while dangling (a living hanging player gets 1100)
+  MAX_SPEED: 260,
+  GROUND_ACCEL: 900,
+  GROUND_SPEED: 140,
+};
+
+// ---------- End-of-match awards ----------
+// `stat` = the number tracked per player during the match, `min` = the least needed to win it.
+export const AWARDS = [
+  { id: 'anchor',    icon: '⚓', title: 'Heaviest Anchor', stat: 'anchor',  min: 3, fmt: (v) => `held ${Math.round(v * 10)} kg of teammates` },
+  { id: 'climber',   icon: '🧗', title: 'Best Climber',    stat: 'climbs',  min: 3, fmt: (v) => `${Math.round(v)} climbs` },
+  { id: 'medic',     icon: '💖', title: 'Team Medic',      stat: 'rescues', min: 1, fmt: (v) => `${Math.round(v)} rescue${Math.round(v) === 1 ? '' : 's'}` },
+  { id: 'daredevil', icon: '🔥', title: 'Daredevil',       stat: 'danger',  min: 4, fmt: (v) => `${Math.round(v)} s on the edge` },
+  { id: 'deadweight', icon: '🪨', title: 'Heaviest Deadweight', stat: 'hang',    min: 8, fmt: (v) => `${Math.round(v)} s hanging around` },
+  { id: 'zombie',     icon: '🧟', title: 'Zombie',              stat: 'revived', min: 1, fmt: (v) => `back from the dead ${Math.round(v)}×` },
+];
+
+
+// ---------- Hats and coins ----------
+// Hats are cosmetic. The id travels with the player (lobby roster), so everybody sees it.
+export const HATS = [
+  { id: 'bow',    icon: '🎀', name: 'Bow',        price: 20 },
+  { id: 'cap',    icon: '🧢', name: 'Cap',        price: 40 },
+  { id: 'tophat', icon: '🎩', name: 'Top Hat',    price: 80 },
+  { id: 'grad',   icon: '🎓', name: 'Graduate',   price: 100 },
+  { id: 'sun',    icon: '👒', name: 'Sun Hat',    price: 120 },
+  { id: 'helmet', icon: '🪖', name: 'Helmet',     price: 150 },
+];
+export const HAT_BY_ID = Object.fromEntries(HATS.map((h) => [h.id, h]));
+
+// End-of-match coins: everybody gets BASE + PER_STAGE per cleared stage; places and awards add a bonus.
+export const COINS = {
+  BASE: 5, PER_STAGE: 5, MAX_STAGE_COINS: 100,
+  PLACE: [30, 20, 10],     // 1st, 2nd, 3rd
+  AWARD: 10,               // per award won
+};
