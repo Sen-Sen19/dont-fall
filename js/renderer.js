@@ -67,6 +67,11 @@ export class Renderer {
     for (const p of view.platforms) {
       if (p.y + p.h < top - 40 || p.y > top + WORLD.h + 40) continue;
       this._platform(ctx, p, now);
+      if (view.twist && view.twist.id === 'ice') this._iceCoat(ctx, p, now);
+    }
+    for (const c of view.coins || []) {
+      if (c.y < top - 40 || c.y > top + WORLD.h + 40) continue;
+      this._coin(ctx, c, now);
     }
     if (view.rescue) this._rescue(ctx, view.rescue, top, now);
     pres.drawChains(ctx, view, now);                     // behind the characters
@@ -75,6 +80,23 @@ export class Renderer {
     pres.drawParticles(ctx);
     pres.drawLabels(ctx, view, localId, now);            // always on top, always readable
     ctx.setTransform(this.scale, 0, 0, this.scale, 0, 0);
+  }
+
+  // A coin: gold disc that spins (squeezes in and out sideways), bobs a little and shines.
+  _coin(ctx, c, now) {
+    const t = now / 1000;
+    const squeeze = Math.max(0.18, Math.abs(Math.cos(t * 3.2 + c.id)));
+    const y = c.y + Math.sin(t * 3 + c.id * 1.7) * 2.5;
+    ctx.save();
+    ctx.translate(c.x, y);
+    ctx.scale(squeeze, 1);
+    ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = '#d99a00'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#f2b705'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.beginPath(); ctx.ellipse(-3, -4, 2, 3.2, -0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
   }
 
   // Rescue pickup: a bobbing heart. If it is above the screen, a marker at the top points to it.
@@ -147,6 +169,48 @@ export class Renderer {
       ctx.ellipse(x - 36 * s, y - 4 * s, 34 * s, 14 * s, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
+  }
+
+  // ICE mode: a glassy blue coat, snow on top, icicles below and moving glints. Looks only.
+  _iceCoat(ctx, p, now) {
+    if (p.fall) return;
+    const { x, y, w, h } = p;
+    ctx.save();
+    const g = ctx.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, 'rgba(235,251,255,0.95)');
+    g.addColorStop(1, 'rgba(120,196,240,0.85)');
+    ctx.fillStyle = g;
+    ctx.strokeStyle = '#5aa9d8';
+    ctx.lineWidth = 3;
+    roundedRect(ctx, x, y, w, h, 7);
+    ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = 'rgba(190,232,255,0.9)';          // icicles
+    for (let i = 0, ix = x + 10; ix < x + w - 8; i++, ix += 19) {
+      const len = 6 + ((p.id * 7 + i * 5) % 11);
+      ctx.beginPath();
+      ctx.moveTo(ix - 4, y + h); ctx.lineTo(ix, y + h + len); ctx.lineTo(ix + 4, y + h);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#ffffff';                        // snow cap
+    ctx.beginPath();
+    ctx.moveTo(x + 3, y + 3);
+    const bumps = Math.max(2, Math.round(w / 24));
+    for (let i = 0; i < bumps; i++) {
+      const a = x + 3 + (i * (w - 6)) / bumps;
+      const b = x + 3 + ((i + 1) * (w - 6)) / bumps;
+      ctx.quadraticCurveTo((a + b) / 2, y - 6, b, y + 3);
+    }
+    ctx.fill();
+
+    ctx.beginPath(); roundedRect(ctx, x, y, w, h, 7); ctx.clip();   // sliding shine
+    const shine = x - 30 + ((now * 0.12 + p.id * 97) % (w + 220));
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.beginPath();
+    ctx.moveTo(shine, y + h); ctx.lineTo(shine + 12, y); ctx.lineTo(shine + 22, y); ctx.lineTo(shine + 10, y + h);
+    ctx.fill();
     ctx.restore();
   }
 

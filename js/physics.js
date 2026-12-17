@@ -2,7 +2,7 @@
 // predict its OWN character so controls feel instant.
 // No DOM code in here.
 
-import { WORLD } from './config.js';
+import { WORLD, SPIRIT } from './config.js';
 
 export const ZERO_INPUT = Object.freeze({ l: 0, r: 0, j: 0 });
 
@@ -69,6 +69,30 @@ export function stepBody(b, input, env, platforms, dt) {
       b.standingOn = best.id;
     }
   }
+}
+
+// A ghost flies freely: no gravity, no platforms, no bumping. (ax, ay) is the stick: -1..1 each, up is negative y.
+// lim = { minY, maxY } from spiritLimits(). Outside the limits the ghost is eased back, never snapped.
+export function stepSpirit(b, ax, ay, dt, lim) {
+  const m = Math.hypot(ax, ay);
+  if (m > 1) { ax /= m; ay /= m; }
+  b.vx = approach(b.vx, ax * SPIRIT.SPEED, SPIRIT.ACCEL * dt);
+  b.vy = approach(b.vy, ay * SPIRIT.SPEED, SPIRIT.ACCEL * dt);
+  b.x = clamp(b.x + b.vx * dt, 0, WORLD.w - b.w);
+  b.y += b.vy * dt;
+  if (b.y > lim.maxY) b.y = Math.max(lim.maxY, b.y - SPIRIT.PUSH_BACK * dt);
+  else if (b.y < lim.minY) b.y = Math.min(lim.minY, b.y + SPIRIT.PUSH_BACK * dt);
+}
+
+export function spiritLimits(groundY, restY) {
+  return { minY: restY - SPIRIT.UP_ROOM, maxY: groundY + SPIRIT.DOWN_ROOM };
+}
+
+// The stick of a ghost from an input object: analog (joystick) when it has ax / ay, otherwise from the keys.
+export function stickOf(input) {
+  const ax = input.ax != null ? input.ax : (input.r ? 1 : 0) - (input.l ? 1 : 0);
+  const ay = input.ay != null ? input.ay : (input.d ? 1 : 0) - (input.j ? 1 : 0);
+  return [clamp(ax, -1, 1), clamp(ay, -1, 1)];
 }
 
 // Players are solid. Side bumps push apart; landing on a head makes you slide off.

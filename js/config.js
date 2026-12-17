@@ -1,7 +1,7 @@
 // Shared settings and constants for Don't Fall!
 
 export const MAX_PLAYERS = 8;
-// TEMPORARY: solo testing. Set SOLO_TEST to false to need 2+ players again.
+// Set SOLO_TEST to true while developing: shows the SOLO TEST button and lets one player start a lobby.
 export const SOLO_TEST = true;
 export const MIN_READY_TO_START = SOLO_TEST ? 1 : 2;   // ready players needed to start
 export const NAME_MAX_LENGTH = 14;
@@ -73,10 +73,10 @@ export const GAME = {
 
 // ---------- Stages: a tall climb, then a rest platform ----------
 export const STAGE = {
-  TIERS: 10,               // vertical steps per stage (taller steps now, so fewer of them keeps the stage about as tall)
+  TIERS: 17,               // vertical steps per stage (taller steps now, so fewer of them keeps the stage about as tall)
   EXTRA_CHANCE: 0.3,       // chance a tier gets a 2nd platform (0 = always 1, 1 = always 2). Lower = fewer platforms.
   RESCUE_LEDGES: 2,        // small low ledges for swinging teammates (was 4)
-  GENTLE_TIERS: 6,         // stage 1 is a gentle tutorial: fewer steps, wider platforms, one platform per step, slow hazard
+  GENTLE_TIERS: 9,         // stage 1 is a gentle tutorial: fewer steps, wider platforms, one platform per step, slow hazard
   GENTLE_STEP: [78, 90],   // stage 1: smaller steps
   GENTLE_SPEED: 0.5,       // stage 1: the hazard rises at this fraction of normal speed
   TIER_STEP: [90, 108],    // px between tiers. A full-strength jump reaches ~129 px, so every step is a real jump (was 64-84: just spam jump)
@@ -125,6 +125,13 @@ export const WEIGHT = {
   // load (in player weights carried through the chain) -> movement strength
   STRENGTH_CURVE: [[0, 1], [1, 0.8], [2, 0.55], [3, 0.3], [4, 0.2]],
   JUMP_EXPONENT: 0.5,     // jump speed scale = strength ^ this
+};
+
+// ---------- Brace (hold on tight) ----------
+export const BRACE = {
+  MAX: 2,       // seconds of grip when full
+  REFILL: 3,    // seconds to fill up again from empty
+  GRIP: 3,      // how many times harder a braced player is to drag (and to lift)
 };
 
 // ---------- Rescue ----------
@@ -219,6 +226,29 @@ export const GHOST = {
   GROUND_SPEED: 140,
 };
 
+// Fallen players are let go of the chain once the whole team has cleared a stage. They become ghosts:
+// white, see-through, and free to fly anywhere (joystick on a phone). They cannot touch anything or anybody.
+export const SPIRIT = {
+  SPEED: 330,        // px/s flying speed
+  ACCEL: 1500,       // how fast the ghost reaches that speed (and stops again)
+  ALPHA: 0.3,        // how see-through other players' ghosts are (0 = invisible, 1 = solid). Low, so they never distract.
+  ALPHA_ME: 0.6,     // how see-through YOUR OWN ghost is (a bit stronger, so you can find yourself)
+  UP_ROOM: 1300,     // px a ghost may fly above the rest platform (enough to look at the next climb)
+  DOWN_ROOM: 140,    // px a ghost may sink below the ground of the stage
+  PUSH_BACK: 900,    // px/s that brings a ghost back inside the limits (when the stage moves on)
+};
+
+// ---------- Coins lying on the platforms ----------
+// Walk or jump into a coin to take it. Coins are kept on this device (see wallet.js) and are added to the end-of-match coins.
+export const PICKUP = {
+  CHANCE: 0.55,         // chance that a platform of the climb carries a coin (0 = never, 1 = every platform)
+  RISKY_BONUS: 0.3,     // extra chance on risky platforms (small, moving, slippery, fragile): a reward for the brave
+  VALUE: 1,             // coins per pickup
+  RADIUS: 20,           // px: how close (beside the player's body) a coin must be to be taken
+  LIFT: 26,             // px: coin height above the platform surface
+  MAX_PER_STAGE: 9,     // never more than this many coins in one stage
+};
+
 // ---------- End-of-match awards ----------
 // `stat` = the number tracked per player during the match, `min` = the least needed to win it.
 export const AWARDS = [
@@ -228,18 +258,39 @@ export const AWARDS = [
   { id: 'daredevil', icon: '🔥', title: 'Daredevil',       stat: 'danger',  min: 4, fmt: (v) => `${Math.round(v)} s on the edge` },
   { id: 'deadweight', icon: '🪨', title: 'Heaviest Deadweight', stat: 'hang',    min: 8, fmt: (v) => `${Math.round(v)} s hanging around` },
   { id: 'zombie',     icon: '🧟', title: 'Zombie',              stat: 'revived', min: 1, fmt: (v) => `back from the dead ${Math.round(v)}×` },
+  { id: 'collector',  icon: '🪙', title: 'Coin Hunter',         stat: 'coins',   min: 4, fmt: (v) => `${Math.round(v)} coins picked up` },
 ];
 
 
 // ---------- Hats and coins ----------
 // Hats are cosmetic. The id travels with the player (lobby roster), so everybody sees it.
 export const HATS = [
-  { id: 'bow',    icon: '🎀', name: 'Bow',        price: 20 },
-  { id: 'cap',    icon: '🧢', name: 'Cap',        price: 40 },
-  { id: 'tophat', icon: '🎩', name: 'Top Hat',    price: 80 },
-  { id: 'grad',   icon: '🎓', name: 'Graduate',   price: 100 },
-  { id: 'sun',    icon: '👒', name: 'Sun Hat',    price: 120 },
-  { id: 'helmet', icon: '🪖', name: 'Helmet',     price: 150 },
+  { id: 'bow',        icon: '🎀', name: 'Bow',          price: 20 },
+  { id: 'flower',     icon: '🌸', name: 'Blossom',      price: 30 },
+  { id: 'cap',        icon: '🧢', name: 'Cap',          price: 40 },
+  { id: 'chick',      icon: '🐤', name: 'Chick',        price: 60 },
+  { id: 'tophat',     icon: '🎩', name: 'Top Hat',      price: 80 },
+  { id: 'strawberry', icon: '🍓', name: 'Strawberry',   price: 90 },
+  { id: 'grad',       icon: '🎓', name: 'Graduate',     price: 100 },
+  { id: 'balloon',    icon: '🎈', name: 'Balloon',      price: 110 },
+  { id: 'sun',        icon: '👒', name: 'Sun Hat',      price: 120 },
+  { id: 'headphones', icon: '🎧', name: 'Headphones',   price: 130 },
+  { id: 'helmet',     icon: '🪖', name: 'Helmet',       price: 150 },
+  { id: 'donut',      icon: '🍩', name: 'Donut',        price: 160 },
+  { id: 'mushroom',   icon: '🍄', name: 'Mushroom',     price: 175 },
+  { id: 'pineapple',  icon: '🍍', name: 'Pineapple',    price: 190 },
+  { id: 'egg',        icon: '🍳', name: 'Fried Egg',    price: 200 },
+  { id: 'frog',       icon: '🐸', name: 'Frog',         price: 225 },
+  { id: 'tree',       icon: '🎄', name: 'Holiday Tree', price: 250 },
+  { id: 'bulb',       icon: '💡', name: 'Bright Idea',  price: 260 },
+  { id: 'cactus',     icon: '🌵', name: 'Cactus',       price: 275 },
+  { id: 'butterfly',  icon: '🦋', name: 'Butterfly',    price: 300 },
+  { id: 'octopus',    icon: '🐙', name: 'Octopus',      price: 350 },
+  { id: 'rainbow',    icon: '🌈', name: 'Rainbow',      price: 400 },
+  { id: 'unicorn',    icon: '🦄', name: 'Unicorn',      price: 450 },
+  { id: 'star',       icon: '⭐', name: 'Superstar',    price: 500 },
+  { id: 'flame',      icon: '🔥', name: 'Hothead',      price: 600 },
+  { id: 'planet',     icon: '🪐', name: 'Planet',       price: 800 },
 ];
 export const HAT_BY_ID = Object.fromEntries(HATS.map((h) => [h.id, h]));
 

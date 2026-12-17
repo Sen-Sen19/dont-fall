@@ -10,6 +10,15 @@ import {
   MSG, HAT_BY_ID, HATS, HELLO_TIMEOUT_MS, CONNECT_TIMEOUT_MS,
 } from './config.js';
 
+// A private id for this browser, so the host recognises a player who comes back.
+function rejoinToken() {
+  try {
+    let t = localStorage.getItem('dontfall.token');
+    if (!t) { t = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('dontfall.token', t); }
+    return t;
+  } catch { return ''; }
+}
+
 export class Lobby {
   constructor(network) {
     this.net = network;
@@ -20,6 +29,7 @@ export class Lobby {
     this.onClosed = (_reason) => {};
     this.onGameMessage = (_from, _msg) => {};   // input / snapshot messages go to the game
     this.onReturnToLobby = () => {};
+    this.onRejoin = (_oldId, _newId) => null;   // host: put a returning player back in the match
 
     this._pendingJoin = null;
     this._resetState();
@@ -37,7 +47,10 @@ export class Lobby {
     this.hostId = null;
     this.roomCode = '';
     this.players = [];   // { id, name, colorId, ready }
+    this.tokens = new Map();   // host: peer id -> rejoin token (never sent to anyone)
+    this.gone = new Map();     // host: rejoin token -> player who dropped mid-match
     this.started = false;
+    this.matchOver = false;
     this.solo = false;   // TEMPORARY solo test: one player, no network at all
   }
 
@@ -103,8 +116,9 @@ export class Lobby {
         reject: (err) => { clearTimeout(timer); this._pendingJoin = null; reject(err); },
       };
     });
-    this.net.sendToHost({ type: MSG.HELLO, name, hat: equippedHat() });
+    this.net.sendToHost({ type: MSG.HELLO, name, hat: equippedHat(), token: rejoinToken() });
     await accepted;
+    try { localStorage.setItem('dontfall.lastRoom', code); } catch { /* private mode */ }
   }
 
   leave() {
@@ -137,6 +151,7 @@ export class Lobby {
   startGame() {
     if (!this.canStart) return;
     this.started = true;
+    this.gone.clear();
     const roster = this._roster();
     this.net.broadcast({ type: MSG.START_GAME, players: roster });
     this.onStart(roster);
@@ -182,6 +197,7 @@ export class Lobby {
     this.players.forEach((p) => { p.ready = !!p.bot || this.solo; });
     if (!this.solo && this.players.length < MIN_READY_TO_START) { this.returnToLobby(); return; }
     this.started = true;
+    this.gone.clear();
     const roster = this._roster();
     this.net.broadcast({ type: MSG.START_GAME, players: roster });
     this.onStart(roster);
@@ -232,19 +248,42 @@ export class Lobby {
     if (!player || (this.started && !this.matchOver)) return;
     player.ready = !!ready;
     this._broadcastState();
-    // Game over screen: when every human is ready, the next match starts by itself.
-    if (this.matchOver) {
-      const humans = this.players.filter((p) => !p.bot);
-      if (humans.length && humans.every((p) => p.ready)) this.restartMatch();
-    }
+    this._checkRematch();
+  }
+
+  // Game over screen: when every human is ready, the next match starts by itself.
+  _checkRematch() {
+    if (!this.matchOver) return;
+    const humans = this.players.filter((p) => !p.bot);
+    if (humans.length && humans.every((p) => p.ready)) this.restartMatch();
   }
 
   _hostOnHello(from, msg) {
     if (this.find(from)) return; // duplicate id
+    const token = typeof msg.token === 'string' ? msg.token : '';
+    if (this.started && token) {
+      // The old connection may not have noticed yet that it is dead: drop it first.
+      const stale = this.players.find((p) => p.id !== this.localId && this.tokens.get(p.id) === token);
+      if (stale) { this.net.kick(stale.id); this._onPeerLeft(stale.id); }
+      if (this.gone.has(token)) return this._hostRejoin(from, token);
+    }
     if (this.started) return this._reject(from, 'That game has already started.');
     if (this.isFull) return this._reject(from, 'This lobby is full.');
+    this.tokens.set(from, token);
     this.players.push(this._newPlayer(from, msg.name, msg.hat));
     this._broadcastState();
+  }
+
+  _hostRejoin(from, token) {
+    if (this.isFull) return this._reject(from, 'This lobby is full.');
+    const old = this.gone.get(token);
+    const roster = this.matchOver ? null : this.onRejoin(old.id, from);   // before the player list changes
+    this.gone.delete(token);
+    this.tokens.set(from, token);
+    const colorId = this.colorOwner(old.colorId) ? this._firstFreeColor() : old.colorId;
+    this.players.push({ ...old, id: from, colorId, ready: false });
+    this._broadcastState();
+    if (roster) this.net.sendTo(from, { type: MSG.START_GAME, players: roster });
   }
 
   _reject(id, reason) {
@@ -282,8 +321,14 @@ export class Lobby {
   _onPeerLeft(id) {
     if (!this.isHost) return;
     const before = this.players.length;
+    const left = this.find(id);
+    const token = this.tokens.get(id);
+    if (left && token && this.started) this.gone.set(token, { ...left });
+    this.tokens.delete(id);
     this.players = this.players.filter((p) => p.id !== id); // frees their color too
-    if (this.players.length !== before) this._broadcastState();
+    if (this.players.length === before) return;
+    this._broadcastState();
+    this._checkRematch();   // the one who left may have been the only one not ready
   }
 
   _onHostLeft() {

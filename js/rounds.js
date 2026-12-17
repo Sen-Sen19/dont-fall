@@ -11,15 +11,17 @@
 //   resolve : the last living player went down. Short pause, then ...
 //   over    : results ladder (last to go down ranks highest).
 //
-// Dead players are NOT removed. A player the hazard touches becomes deadweight: no controls, still attached to
-// the chain, 25 % weight, pulled around by the chain forever.
+// A player the hazard touches becomes deadweight: no controls, still attached to the chain, 25 % weight, pulled
+// around by the chain. When the whole team has cleared a stage, the fallen are cut loose from the chain and become
+// GHOSTS: white, see-through, flying freely (joystick), unable to touch anything. They stay ghosts for the rest of the match.
+// Coins lie on the platforms. A living player who touches one takes it (see _tickCoins).
 
-import { GAME, STAGE, PLAYER_SIZE, PSTATE, PLATFORM_KIND, CHAIN, CLIMB, SWING, HAZARD, WEIGHT, RESCUE, EMOTES, EMOTE, GHOST, AWARDS } from './config.js';
+import { BRACE, GAME, STAGE, PLAYER_SIZE, PSTATE, PLATFORM_KIND, CHAIN, CLIMB, SWING, HAZARD, WEIGHT, RESCUE, EMOTES, EMOTE, GHOST, AWARDS, PICKUP } from './config.js';
 import { MODES, TWISTS, pickTwist, envFor } from './modes.js';
 import { applyMagnets, clearMagnet, assignMagnets } from './magnet.js';
-import { stepBody, resolveBodyCollisions, ZERO_INPUT } from './physics.js';
+import { stepBody, resolveBodyCollisions, stepSpirit, spiritLimits, stickOf, ZERO_INPUT } from './physics.js';
 import { createGround, createDemoPad, createRescueLedge, generateStage, updatePlatformMotion, updatePlatforms, platformEnv } from './platforms.js';
-import { createLinks, removeLinksOf, solveChain, strengthFor } from './chain.js';
+import { createLinks, bridgeOut, solveChain, strengthFor } from './chain.js';
 import { Wind } from './wind.js';
 import { Quake } from './quake.js';
 import { createBotBrain, botInput } from './bots.js';
@@ -49,6 +51,8 @@ export class Match {
       onGround: false, coyote: 0, standingOn: null,
       weight: WEIGHT.BASE,
       alive: true,               // a living, controllable player
+      ghost: false,              // let go of the chain after a cleared stage: flies freely, touches nothing
+      coins: 0,                  // coins picked up this match
       dead: false,               // drowned / burned: deadweight, still in the chain
       deadBy: '',
       diedAt: -1,
@@ -57,9 +61,10 @@ export class Match {
       load: 0,                   // weight carried through the chain right now
       hangT: 0, climbT: 0, climbCd: 0, grip: 0, prevJ: 0,
       drown: 0,
+      braceLeft: BRACE.MAX, braced: false, braceRest: false,
       safeT: 0,                  // just rescued: the hazard cannot take them yet
       emote: 0, emoteT: 0, emoteReady: 0,   // speech bubble: EMOTES index + 1 (0 = none), seconds left, earliest next emote
-      stats: { anchor: 0, climbs: 0, rescues: 0, danger: 0, hang: 0, revived: 0, emotes: 0 },   // for the end-of-match awards
+      stats: { anchor: 0, climbs: 0, rescues: 0, danger: 0, hang: 0, revived: 0, emotes: 0, coins: 0 },   // for the end-of-match awards
       input: { l: 0, r: 0, j: 0 },
       inputAt: 0,
       brain: r.bot ? createBotBrain() : null,
@@ -72,6 +77,8 @@ export class Match {
     this.quake = new Quake();     // earthquake mode: screen shake + blackout
     this.hazard = { y: 0, v: 0 };
     this.rescue = null;        // the rescue pickup: { x, y, ledgeId }
+    this.coins = [];           // coins on platforms: { id, pid (platform id), dx (from the platform's left edge) }
+    this._coinId = 1;
     this.stage = 0;
     this.groundY = GAME.START_PLATFORM.y;
     this.restY = 0;
@@ -95,15 +102,20 @@ export class Match {
   visiblePlatforms() { return this.platforms.filter((p) => !p.locked); }
 
   aliveBodies() { return this.bodies.filter((b) => b.alive); }          // living players
-  presentBodies() { return this.bodies.filter((b) => !b.left); }        // living + deadweight
-  simBodies() { return this.bodies.filter((b) => !b.left); }
+  presentBodies() { return this.bodies.filter((b) => !b.left && !b.ghost); }   // living + deadweight (the team)
+  simBodies() { return this.bodies.filter((b) => !b.left && !b.ghost); }       // everybody the physics and the chain move
+  spirits() { return this.bodies.filter((b) => b.ghost && !b.left); }
 
   // ---------- Inputs from outside ----------
 
   setInput(id, input) {
     const b = this.byId.get(id);
     if (!b) return;
-    b.input = { l: input.l ? 1 : 0, r: input.r ? 1 : 0, j: input.j ? 1 : 0 };
+    b.input = { l: input.l ? 1 : 0, r: input.r ? 1 : 0, j: input.j ? 1 : 0, b: input.b ? 1 : 0 };
+    if (Number.isFinite(input.ax) && Number.isFinite(input.ay)) {      // a ghost's stick (joystick or keys)
+      b.input.ax = Math.max(-1, Math.min(1, input.ax));
+      b.input.ay = Math.max(-1, Math.min(1, input.ay));
+    }
     b.inputAt = this.time;
   }
 
@@ -121,13 +133,47 @@ export class Match {
   _sayId(b, emoteId) { this._say(b, EMOTES.findIndex((e) => e.id === emoteId)); }
 
   // A player left the game: they leave the chain too (a disconnect is not deadweight).
+  // Their two neighbours are tied together, so the team stays on one chain.
   removePlayer(id) {
     const b = this.byId.get(id);
     if (!b || b.left) return;
     b.left = true;
     if (b.alive) { b.alive = false; b.deadBy = 'left'; b.diedAt = this.time; }
-    this.links = removeLinksOf(this.links, b.id);
+    this.links = bridgeOut(this.links, b.id, this.byId);
     if (this.phase !== 'over' && this.phase !== 'resolve' && this.aliveBodies().length === 0) this._endMatch();
+  }
+
+  // A player who disconnected is back. They watch as a ghost; if they were alive when they dropped,
+  // they join the chain again when the team clears the stage.
+  rejoin(oldId, newId) {
+    const b = this.byId.get(oldId);
+    if (!b || !b.left || this.phase === 'over') return false;
+    this.byId.delete(oldId);
+    this.byId.set(newId, b);
+    this.outIds = this.outIds.map((id) => (id === oldId ? newId : id));
+    b.id = newId;
+    b.returning = b.deadBy === 'left';
+    Object.assign(b, {
+      left: false, alive: false, dead: false, ghost: true, braced: false, load: 0, state: PSTATE.DEAD,
+      x: 640, y: this.groundY - 160, vx: 0, vy: 0, onGround: false, standingOn: null, input: { l: 0, r: 0, j: 0 },
+    });
+    this._sentPv = -1;                           // send every platform again for the new screen
+    return true;
+  }
+
+  _welcomeBack() {
+    for (const b of this.bodies) {
+      if (!b.returning || b.left) continue;
+      const mate = this.aliveBodies();
+      if (!mate.length) return;
+      const count = (id) => this.links.filter((l) => l.a === id || l.b === id).length;
+      const end = mate.find((m) => count(m.id) < 2) || mate[0];
+      Object.assign(b, {
+        returning: false, ghost: false, alive: true, dead: false, deadBy: '', diedAt: -1, weight: WEIGHT.BASE, drown: 0,
+        x: end.x, y: end.y - b.h - 4, vx: 0, vy: 0, state: PSTATE.AIRBORNE, safeT: RESCUE.SAFE_SECONDS,
+      });
+      this.links.push({ a: end.id, b: b.id, len: CHAIN.LINK_LENGTH, T: 0, ratio: 0 });
+    }
   }
 
   // ---------- Stages ----------
@@ -138,6 +184,7 @@ export class Match {
     const gen = generateStage(1, ground);
     gen.platforms.forEach((p) => { p.locked = true; });   // appear at GO
     this.platforms = [ground, ...gen.platforms];
+    this._addCoins(gen.coins);
     this.platVersion++;
     this.groundY = ground.y; this.groundId = ground.id;
     this.restY = gen.restY; this.restId = gen.rest.id;
@@ -227,11 +274,14 @@ export class Match {
     if (!living.every((b) => b.onGround && b.standingOn === this.restId)) return;
     this.stagesCleared++;
     this.rescue = null;
+    this._releaseFallen();                                 // the team made it: the fallen are let go and become ghosts
+    this._welcomeBack();
     const ground = this.platforms.find((p) => p.id === this.restId);
     const gen = generateStage(this.stage + 1, ground);
     gen.platforms.forEach((p) => { p.locked = true; });   // appear when the next stage starts
     this._next = { ground, gen };
     this.platforms.push(...gen.platforms);
+    this._addCoins(gen.coins);
     this.platforms = this.platforms.filter((p) => p.y < ground.y + 450);    // forget what is far below
     this.platVersion++;
     this.hazard.v = 0;
@@ -265,6 +315,18 @@ export class Match {
 
   _humanInput(b) {
     return this.time - b.inputAt > GAME.INPUT_STALE_SECONDS ? ZERO_INPUT : b.input;
+  }
+
+  _brace(b, input, dt) {
+    b.braced = !!(input.b && b.alive && b.onGround && !b.braceRest && b.braceLeft > 0);
+    if (b.braced) {
+      b.braceLeft = Math.max(0, b.braceLeft - dt);
+      if (!b.braceLeft) b.braceRest = true;      // used up: wait until it is full again
+      return ZERO_INPUT;
+    }
+    b.braceLeft = Math.min(BRACE.MAX, b.braceLeft + dt * BRACE.MAX / BRACE.REFILL);
+    if (b.braceLeft >= BRACE.MAX) b.braceRest = false;
+    return input;
   }
 
   _bodyEnv(b, env, plat) {
@@ -332,6 +394,7 @@ export class Match {
     const living = sim.filter((b) => b.alive);
     const platById = new Map(this.platforms.map((p) => [p.id, p]));
     const solid = this.platforms.filter((p) => !p.fall && !p.locked);
+    this._flySpirits(dt);
 
     for (const b of sim) {
       const plat = b.onGround ? platById.get(b.standingOn) : null;
@@ -349,6 +412,7 @@ export class Match {
         if (!b.brain) { const h = this._humanInput(b); input = { l: h.l, r: h.r, j: 0 }; }
         else input = this._botGhost(b);
       }
+      input = this._brace(b, input, dt);
       if (b.alive) this._climb(b, input, dt);
       if (b.alive && env.magnet) applyMagnets(b, solid); else clearMagnet(b);
       stepBody(b, input, this._bodyEnv(b, env, plat), solid, dt);
@@ -368,6 +432,7 @@ export class Match {
   // Links let their chain back out once nobody is hanging on them any more.
   _relaxLinks(dt) {
     for (const l of this.links) {
+      if (l.len > CHAIN.LINK_LENGTH) { l.len = Math.max(CHAIN.LINK_LENGTH, l.len - 110 * dt); continue; }   // a link that bridges a gap tightens slowly
       if (l.len >= CHAIN.LINK_LENGTH) continue;
       l.holdT = Math.max(0, (l.holdT || 0) - dt);
       if (l.holdT > 0) continue;                 // a climber is still holding what they took in
@@ -444,6 +509,7 @@ export class Match {
     this._trackStats(dt);
     this._eliminate([...this._checkHazard(dt)], this.mode.id);
     this._eliminate(fallen, 'fall');
+    this._tickCoins();
     if (this.phase !== 'active') return;
     this._tickRescue(dt);
     this._checkClear();
@@ -515,6 +581,7 @@ export class Match {
     this.hazard.y += HAZARD.SINK_SPEED * dt;             // the old liquid drains away
     this._tickMode(dt);
     this._simulate(dt, this._modeEnv(), false);
+    this._tickCoins();
     this.phaseLeft -= dt;
     if (this.phaseLeft <= 0) this._nextStage();
   }
@@ -553,6 +620,88 @@ export class Match {
     this.hazard.v = 0;
     this.phase = 'resolve';
     this.phaseLeft = GAME.RESOLVE_SECONDS;
+  }
+
+  // ---------- Ghosts ----------
+
+  // The team cleared the stage: every fallen player is cut loose from the chain (their neighbours are tied
+  // together) and becomes a ghost. Ghosts never come back into the chain.
+  _releaseFallen() {
+    for (const b of this.bodies) {
+      if (!b.dead || b.left) continue;
+      this.links = bridgeOut(this.links, b.id, this.byId);
+      b.dead = false; b.ghost = true; b.alive = false;
+      b.state = PSTATE.DEAD;
+      b.vx = 0; b.vy = 0; b.onGround = false; b.standingOn = null; b.load = 0;
+      b.input = { l: 0, r: 0, j: 0 };
+    }
+  }
+
+  // Ghosts fly where their stick says. Nothing stops them and they stop nothing.
+  _flySpirits(dt) {
+    const lim = spiritLimits(this.groundY, this.restY);
+    for (const g of this.spirits()) {
+      let ax = 0; let ay = 0;
+      if (g.brain) ({ ax, ay } = this._botSpirit(g));
+      else [ax, ay] = stickOf(this._humanInput(g));
+      stepSpirit(g, ax, ay, dt, lim);
+    }
+  }
+
+  // Ghost bots drift after a living teammate and laugh now and then.
+  _botSpirit(b) {
+    if (this.time > (b._ghostAt || 0)) {
+      b._ghostAt = this.time + 1 + Math.random() * 1.5;
+      const al = this.aliveBodies();
+      const t = al.length ? al[Math.floor(Math.random() * al.length)] : b;
+      b._gx = t.x + (Math.random() - 0.5) * 260;
+      b._gy = t.y + (Math.random() - 0.5) * 200;
+      if (this.time >= b.emoteReady && Math.random() < 0.2) { b.emoteReady = this.time + 5; this._sayId(b, 'haha'); }
+    }
+    const dx = (b._gx ?? b.x) - b.x; const dy = (b._gy ?? b.y) - b.y;
+    const d = Math.hypot(dx, dy);
+    return d < 24 ? { ax: 0, ay: 0 } : { ax: dx / d, ay: dy / d };
+  }
+
+  // ---------- Coins ----------
+
+  _addCoins(spots) {
+    for (const s of spots || []) this.coins.push({ id: this._coinId++, pid: s.pid, dx: s.dx });
+  }
+
+  // Where a coin is right now (it rides its platform), or null while its platform is still hidden / gone.
+  _coinAt(c, platById) {
+    const p = platById.get(c.pid);
+    return p && !p.locked ? { x: p.x + c.dx, y: p.y - PICKUP.LIFT } : null;
+  }
+
+  // Coins follow their platform and disappear with it. A living player who touches one takes it.
+  _tickCoins() {
+    if (!this.coins.length) return;
+    const platById = new Map(this.platforms.map((p) => [p.id, p]));
+    this.coins = this.coins.filter((c) => platById.has(c.pid));
+    const grabbers = this.aliveBodies();
+    if (!grabbers.length) return;
+    this.coins = this.coins.filter((c) => {
+      const at = this._coinAt(c, platById);
+      if (!at) return true;                                  // hidden until GO: keep it
+      const hit = grabbers.find((b) => Math.hypot(b.x + b.w / 2 - at.x, b.y + b.h / 2 - at.y) < PICKUP.RADIUS + b.w / 2);
+      if (!hit) return true;
+      hit.coins += PICKUP.VALUE;
+      hit.stats.coins += PICKUP.VALUE;
+      return false;
+    });
+  }
+
+  // The coins players can see right now: { id, pid, dx, x, y }.
+  visibleCoins() {
+    const platById = new Map(this.platforms.map((p) => [p.id, p]));
+    const out = [];
+    for (const c of this.coins) {
+      const at = this._coinAt(c, platById);
+      if (at) out.push({ id: c.id, pid: c.pid, dx: c.dx, x: at.x, y: at.y });
+    }
+    return out;
   }
 
   // ---------- Stats, awards and bots ----------
@@ -618,13 +767,15 @@ export class Match {
       wind: { kind: this.wind.kind, speed: this.wind.speed, warn: this.wind.warnKind },
       quake: { shake: this.quake.shake, dark: this.quake.dark },
       rescue: this.rescue,
+      coins: this.visibleCoins(),
       awards: this.awards,
       links: this.links.map((l) => ({ a: l.a, b: l.b, T: l.T, ratio: l.ratio, len: l.len })),
       players: this.bodies.map((b) => ({
         id: b.id, name: b.name, colorId: b.colorId, hat: b.hat,
-        x: b.x, y: b.y, vx: b.vx, vy: b.vy, w: b.w, h: b.h, alive: b.alive, dead: b.dead, deadBy: b.deadBy, gone: b.left,
+        x: b.x, y: b.y, vx: b.vx, vy: b.vy, w: b.w, h: b.h, alive: b.alive, dead: b.dead, ghost: b.ghost, coins: b.coins, deadBy: b.deadBy, gone: b.left,
         onGround: b.onGround, state: b.state, load: b.load,
         free: this._isFree(b) ? 1 : 0,
+        braced: b.braced, brace: b.braceLeft / BRACE.MAX, braceRest: b.braceRest,
         emote: b.emoteT > 0 ? b.emote : 0, emoteT: Math.max(0, b.emoteT),
       })),
       platforms: this.visiblePlatforms().map((p) => ({

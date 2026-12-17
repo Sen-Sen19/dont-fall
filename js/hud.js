@@ -1,6 +1,7 @@
 // The on-screen text during a match (mode, timer, players left, announcements).
 // It only READS the "view" object. It updates the DOM only when something changes.
 
+import { settings } from './settings.js';
 import { $ } from './ui.js';
 import { GAME, QUAKE, PSTATE, EMOTES, AWARDS, HAT_BY_ID, getColor } from './config.js';
 import { payouts, addCoins, getCoins } from './wallet.js';
@@ -24,6 +25,7 @@ export class Hud {
       total: $('#hud-total'),
       round: $('#hud-round'),
       best: $('#hud-best'),
+      coins: $('#hud-coins'),
       emoteBar: $('#emote-bar'),
       awards: $('#awards'),
       spectate: $('#hud-spectate'),
@@ -96,13 +98,15 @@ export class Hud {
     delete this.el.stage.dataset.fx;
     this._quake(0, 0, 0);
     this._paid = false;
+    this._credited = 0;       // coins picked up this match that are already in the wallet
+    this._ghostSince = 0;     // when the local player became a ghost (for the short "you are a ghost" hint)
     document.body.classList.remove('match-over');
   }
 
   // Earthquake mode: shake the canvas (HUD stays still) and fade the blackout layer. Called every frame.
   _quake(shake, dark, now) {
     const c = this.el.canvas;
-    if (shake > 0.01) {
+    if (shake > 0.01 && settings.shake) {
       const px = shake * QUAKE.SHAKE_PX;
       const x = (Math.sin(now * 0.071) + Math.sin(now * 0.133 + 1.7)) * 0.5 * px;
       const y = (Math.sin(now * 0.089 + 0.6) + Math.sin(now * 0.157 + 2.9)) * 0.5 * px;
@@ -167,6 +171,11 @@ export class Hud {
     const pctKey = Math.round(pct * 2) / 2;
     if (this._cache.pct !== pctKey) { e.bar.style.width = `${pctKey}%`; this._cache.pct = pctKey; }
 
+    // Coins picked up on the platforms go into the wallet right away (so leaving the match does not lose them).
+    const mine = me ? (me.coins || 0) : 0;
+    if (mine > this._credited) { addCoins(mine - this._credited); this._credited = mine; }
+    this._text('coins', e.coins, String(mine));
+
     // Corner
     this._text('alive', e.alive, String(view.aliveCount));
     this._text('total', e.total, String(view.total));
@@ -174,9 +183,14 @@ export class Hud {
     if (view.stagesCleared > this.best) { this.best = view.stagesCleared; saveBest(this.best); }   // best-stage record
     this._text('best', e.best, String(this.best));
 
-    // Dead: still chained, the team has to drag you
-    this._text('spectxt', e.spectate, 'You fell! ◀ ▶ 💖');
-    this._show('spec', e.spectate, !!me && !me.alive && !me.gone && view.phase !== 'over');
+    // Dead: still chained, the team has to drag you. Ghost: let go of the chain, flies freely (hint for a few seconds).
+    const isGhost = !!me && !!me.ghost && !me.gone;
+    if (isGhost && !this._ghostSince) this._ghostSince = performance.now();
+    else if (!isGhost) this._ghostSince = 0;
+    const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const ghostHint = isGhost && performance.now() - this._ghostSince < 7000;
+    this._text('spectxt', e.spectate, isGhost ? `👻 You are a ghost! Fly freely: ${touch ? 'use the joystick' : 'WASD / arrows'}` : 'You fell! ◀ ▶ 💖');
+    this._show('spec', e.spectate, !!me && !me.gone && view.phase !== 'over' && (isGhost ? ghostHint : !me.alive));
 
     // Big announcement
     let title = '';
@@ -218,10 +232,13 @@ export class Hud {
       const key = view.ranking.join('|');
       if (this._cache.podium !== key) { this._cache.podium = key; this._podium(view); }
       e.again.disabled = false;
-      let label = 'TRY AGAIN';
-      if (ready && !ready.solo) label = `${ready.me ? '✔ READY' : 'READY'}  ${ready.n}/${ready.total}`;
+      let label = 'PLAY AGAIN';
+      if (ready && !ready.solo) {
+        if (isHost) label = ready.total > 1 ? `PLAY AGAIN  (${ready.n}/${ready.total} ready)` : 'PLAY AGAIN';
+        else label = ready.me ? `✔ READY - waiting  ${ready.n}/${ready.total}` : 'PLAY AGAIN';
+      }
       this._text('again', e.again, label);
-      e.again.classList.toggle('is-ready', !!(ready && !ready.solo && ready.me));
+      e.again.classList.toggle('is-ready', !!(ready && !ready.solo && !isHost && ready.me));
     }
 
     this._show('conn', e.conn, !!connLost);
@@ -276,7 +293,8 @@ export class Hud {
     if (!this._paid) {                          // pay the local player once per match, into this device's wallet
       this._paid = true;
       const mine = this._pay.get(this._localId) || 0;
-      if (mine > 0) addCoins(mine);
+      const extra = Math.max(0, mine - this._credited);      // the picked-up coins were paid already
+      if (extra > 0) addCoins(extra);
       this.el.wallet.hidden = false;
       this.el.walletNum.textContent = String(getCoins());
     }
@@ -296,7 +314,9 @@ export class Hud {
     this._text('otitle', e.overTitle, rank[0] ? `${rank[0].name} wins!` : 'Team down');
     const newBest = view.stagesCleared > 0 && view.stagesCleared > this.bestAtStart;
     const record = newBest ? ' • 🏆 NEW BEST!' : (this.best > 0 ? ` • 🏆 Best ${this.best}` : '');
-    e.overSub.textContent = `Stage ${stage} • ${view.stagesCleared} cleared${record}`;
+    const myPicked = (byId.get(this._localId) || {}).coins || 0;
+    const picked = myPicked > 0 ? ` • 🪙 ${myPicked} picked up` : '';
+    e.overSub.textContent = `Stage ${stage} • ${view.stagesCleared} cleared${picked}${record}`;
     this._cache.osub = e.overSub.textContent;
     this._ground(view, byId, rank);
   }

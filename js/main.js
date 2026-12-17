@@ -8,6 +8,8 @@ import { initMenu } from './menu.js';
 import { soloSettings, initSoloOptions, openSoloSetup } from './solotest.js';
 import { $, showScreen, toast } from './ui.js';
 import { initWardrobe } from './wardrobe.js';
+import { initSettings } from './settingsUI.js';
+import './music.js';
 
 const network = new Network();
 const lobby = new Lobby(network);
@@ -36,8 +38,13 @@ function returnToLobby() {
 
 const game = new Game($('#game-canvas'), {
   net: network,
-  // solo: TRY AGAIN restarts at once; multiplayer: the button is READY (host auto-starts when everybody is ready)
-  onPlayAgain: () => (lobby.solo ? lobby.restartMatch() : lobby.toggleReady()),
+  // solo and HOST: PLAY AGAIN restarts at once with everybody still in the room.
+  // Clients: the button says "I'm ready" and the match starts when the host presses it (or when all are ready).
+  onPlayAgain: () => {
+    if (lobby.solo) lobby.restartMatch();
+    else if (lobby.isHost) { if (lobby.matchOver) lobby.restartMatch(); }   // ignore a double click
+    else lobby.toggleReady();
+  },
   onReturn: returnToLobby,
   onMatchOver: () => { if (!lobby.solo) lobby.startRematchVote(); },
   getReady: () => lobby.rematchInfo(),
@@ -55,6 +62,7 @@ lobby.onStart = (players) => {
   game.start(players, lobby.localId, lobby.isHost);
 };
 
+lobby.onRejoin = (oldId, newId) => game.rejoin(oldId, newId);
 lobby.onGameMessage = (from, msg) => game.onMessage(from, msg);
 
 lobby.onReturnToLobby = () => {
@@ -73,17 +81,20 @@ $('#btn-leave-match').addEventListener('click', leaveToMenu);
 
 initSoloOptions();
 initWardrobe();
+initSettings();
 initMenu({
   onSolo: (name) => openSoloSetup(() => lobby.startSolo(name, soloSettings.bots)),
   onCreate: async (name) => {
     await lobby.createLobby(name);
     lobbyUI.render();
     showScreen('lobby');
+    toast(network.via === 'local' ? 'Connected on the local network' : 'Connected online');
   },
   onJoin: async (code, name) => {
     await lobby.joinLobby(code, name);
     lobbyUI.render();
     showScreen('lobby');
+    toast(network.via === 'local' ? 'Connected on the local network' : 'Connected online');
   },
 });
 

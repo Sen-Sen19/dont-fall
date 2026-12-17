@@ -1,6 +1,6 @@
 // Main menu and multiplayer menu (create / join).
 
-import { $, showScreen, toast } from './ui.js';
+import { $, showScreen } from './ui.js';
 import { ROOM_CODE_LENGTH, NAME_MAX_LENGTH, SOLO_TEST } from './config.js';
 
 const NAME_KEY = 'dontfall.name';
@@ -51,7 +51,6 @@ export function initMenu({ onCreate, onJoin, onSolo }) {
   });
 
   $('#btn-play').addEventListener('click', () => { clearErrors(); showScreen('multiplayer'); });
-  $('#btn-settings').addEventListener('click', () => toast('Settings are coming soon!'));
   $('#btn-mp-back').addEventListener('click', () => showScreen('main'));
 
   codeInput.addEventListener('input', () => {
@@ -72,4 +71,18 @@ export function initMenu({ onCreate, onJoin, onSolo }) {
     }
     run(joinBtn, joinError, () => onJoin(code, nameInput.value));
   });
+
+  // Fill in the last room joined, so getting back after a disconnect is one tap.
+  try { codeInput.value = localStorage.getItem('dontfall.lastRoom') || ''; } catch { /* private mode */ }
+
+  // Invite link (?room=ABCDE): open the multiplayer menu with the code already typed in.
+  const url = new URL(location.href);
+  const invited = (url.searchParams.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (invited.length === ROOM_CODE_LENGTH) {
+    codeInput.value = invited;
+    showScreen('multiplayer');
+    nameInput.focus();
+    url.searchParams.delete('room');   // a reload later should not bring the old room back
+    history.replaceState(null, '', url);
+  }
 }

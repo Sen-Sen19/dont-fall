@@ -962,3 +962,81 @@ body.match-over .touch-controls, body.match-over .hud-bottom, body.match-over .e
 .hat-ico { font-size: 2.4rem; line-height: 1; }
 .hat-name { font-weight: 700; font-size: 0.9rem; }
 .hat-card .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+
+/* ---------- Ghost joystick ----------
+   While you are a ghost (let go of the chain after a cleared stage) the Left / Right / Jump buttons give way
+   to one joystick. Drag it anywhere inside the circle (or past it): the ghost flies that way. */
+.joystick {
+  display: none;
+  --js: clamp(116px, 36dvh, 170px);
+  position: relative;
+  width: var(--js); height: var(--js);
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: none;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.55) 0 38%, rgba(214, 226, 255, 0.45) 39% 100%);
+  border: 3px solid rgba(150, 165, 210, 0.75);
+  box-shadow: 0 5px 0 rgba(150, 165, 210, 0.6), var(--shadow);
+  opacity: 0.85;
+  -webkit-tap-highlight-color: transparent;
+}
+.joy-knob {
+  position: absolute; left: 50%; top: 50%;
+  width: 38%; height: 38%; margin: -19% 0 0 -19%;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 3px solid #a9b6df;
+  box-shadow: 0 3px 0 #a9b6df;
+  pointer-events: none;
+}
+.touch-controls.is-ghost { justify-content: flex-start; }
+.touch-controls.is-ghost .tc-group, .touch-controls.is-ghost .tc-jump { display: none; }
+.touch-controls.is-ghost .joystick { display: block; }
+
+/* ---------- Game over on small screens ----------
+   The winner scene can be taller than a phone's stage. It scrolls now, and the TRY AGAIN / READY and
+   RETURN buttons stay stuck to the bottom, so they are always visible and tappable. */
+.victory {
+  justify-content: flex-start;
+  gap: 1.2cqw;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  padding-bottom: 0;
+}
+.victory > * { flex-shrink: 0; }
+.vic-scene { margin-block: auto; }
+.victory .over-buttons {
+  position: sticky; bottom: 0; z-index: 4;
+  width: 100%;
+  padding: 10px 0 max(10px, env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, rgba(217, 240, 255, 0), rgba(217, 240, 255, 0.95) 40%);
+}
+@container (max-width: 760px) {
+  /* bigger buttons than the tiny compact ones above: they must be easy to hit with a thumb */
+  .victory .over-buttons .btn { padding: 9px 18px; font-size: 0.85rem; min-height: 40px; box-shadow: 0 3px 0 var(--btn-edge); }
+}
+
+/* ---------- Settings ---------- */
+#screen-settings { flex-direction: column; align-items: center; gap: 14px; }
+.settings-card { width: min(420px, 100%); display: flex; flex-direction: column; gap: 6px; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; cursor: pointer; }
+.set-row input { accent-color: var(--blue-d); }
+.set-row input[type="checkbox"] { width: 24px; height: 24px; }
+.set-row input[type="range"] { width: 55%; }
+
+/* ---------- Brace button: smaller, above Jump and a little to the right ---------- */
+.tc-brace {
+  --size: clamp(48px, 15dvh, 72px);
+  position: absolute;
+  right: max(4px, env(safe-area-inset-right));
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + clamp(70px, 23dvh, 108px) + 14px);
+  border-radius: 50%;
+  border-color: var(--blue-d);
+  background: linear-gradient(to top, var(--blue) var(--charge, 100%), #fff var(--charge, 100%));
+}
+.tc-brace.is-resting { filter: grayscale(0.8); opacity: 0.5; }
+.touch-controls.is-ghost .tc-brace { display: none; }

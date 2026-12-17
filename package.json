@@ -1,0 +1,6 @@
+{
+  "name": "dont-fall",
+  "private": true,
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "express": "^4.21.0", "ws": "^8.18.0" }
+}

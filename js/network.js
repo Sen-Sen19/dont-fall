@@ -11,6 +11,7 @@
 import {
   PEER_ID_PREFIX, ROOM_CODE_LENGTH, ROOM_CODE_ALPHABET, CONNECT_TIMEOUT_MS,
 } from './config.js';
+import { LocalPeer } from './localpeer.js';
 
 const ERROR_TEXT = {
   'unavailable-id': 'That room code is already in use.',
@@ -27,6 +28,18 @@ function friendlyError(err) {
   const out = new Error(ERROR_TEXT[err?.type] || err?.message || 'Something went wrong.');
   out.type = err?.type;
   return out;
+}
+
+// Is the game being served by our own local server (server.js)? If so, use its peer server first.
+let localProbe = null;
+function localServer() {
+  localProbe ||= fetch('local-peer.json', { cache: 'no-store', signal: AbortSignal.timeout?.(2000) })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((info) => (info && info.relay ? {
+      relay: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${info.relay}`,
+    } : null))
+    .catch(() => null);
+  return localProbe;
 }
 
 export function generateRoomCode() {
@@ -48,6 +61,7 @@ export class Network {
     this.role = null;            // 'host' | 'client' | null
     this.localId = null;
     this.roomCode = null;
+    this.via = 'online';          // 'local' | 'online'
     this.connections = new Map(); // host: peerId -> DataConnection
     this.hostConn = null;         // client: connection to the host
     this._errorHook = null;
@@ -65,12 +79,21 @@ export class Network {
   // ---------- Host ----------
 
   async hostRoom() {
+    const local = await localServer();
+    if (local) {
+      try { return await this._hostOn(local, 'local'); } catch { /* local server not answering: go online */ }
+    }
+    return this._hostOn(undefined, 'online');
+  }
+
+  async _hostOn(options, via) {
     this.close();
     for (let attempt = 0; attempt < 5; attempt++) {
       const code = generateRoomCode();
       try {
-        const peer = await this._openPeer(PEER_ID_PREFIX + code);
+        const peer = await this._openPeer(PEER_ID_PREFIX + code, options);
         this.role = 'host';
+        this.via = via;
         this.roomCode = code;
         this.localId = peer.id;
         this._listenForClients(peer);
@@ -103,9 +126,19 @@ export class Network {
 
   // ---------- Client ----------
 
+  // Look for the room on the local server first, then online.
   async joinRoom(code) {
+    const local = await localServer();
+    if (local) {
+      try { return await this._joinOn(code, local, 'local'); } catch { /* not found locally: go online */ }
+    }
+    return this._joinOn(code, undefined, 'online');
+  }
+
+  async _joinOn(code, options, via) {
     this.close();
-    const peer = await this._openPeer(null);
+    const peer = await this._openPeer(null, options);
+    this.via = via;
     this.role = 'client';
     this.roomCode = code;
     this.localId = peer.id;
@@ -184,13 +217,14 @@ export class Network {
 
   // ---------- Internal ----------
 
-  _openPeer(id) {
+  _openPeer(id, options) {
     return new Promise((resolve, reject) => {
-      if (typeof Peer === 'undefined') {
+      if (!options?.relay && typeof Peer === 'undefined') {
         reject(new Error('PeerJS did not load. Check your internet connection.'));
         return;
       }
-      const peer = id ? new Peer(id) : new Peer();
+      const peer = options?.relay ? new LocalPeer(id, options.relay)
+        : id ? new Peer(id, options) : new Peer(options);
       let settled = false;
       const timer = setTimeout(() => {
         if (settled) return;

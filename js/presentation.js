@@ -5,7 +5,7 @@
 import { PSTATE, PLATFORM_KIND as K, HAZARD, CHAIN, WORLD, EMOTES, EMOTE, getColor } from './config.js';
 import { Animator, drawLabel, statusOf } from './anim.js';
 import { Particles } from './fx.js';
-import { Sfx } from './audio.js';
+import { sfx } from './audio.js';
 import { ChainView, platformUnder } from './chainview.js';
 import { drawLiquid, surfaceY } from './liquid.js';
 import { drawLocalMarker, roundedRect } from './player.js';
@@ -14,7 +14,7 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 export class Presentation {
   constructor() {
-    this.sfx = new Sfx();
+    this.sfx = sfx;
     this.fx = new Particles();
     this.chain = new ChainView();
     this.anims = new Map();
@@ -30,10 +30,11 @@ export class Presentation {
     this.ctxCache = new Map();
     this.camTop = 0;
     this.emoteSeen = new Map();   // player id -> emote seconds left last frame (to hear a NEW emote)
+    this.coinSeen = new Map();    // player id -> coins picked up last frame (to see / hear a NEW pickup)
   }
 
   reset() {
-    this.emoteSeen.clear();
+    this.emoteSeen.clear(); this.coinSeen.clear();
     this.anims.clear(); this.prev.clear(); this.prevT.clear(); this.ghosts.length = 0;
     this.fx.clear(); this.chain.reset(); this.round = -1; this.last = 0;
   }
@@ -122,8 +123,19 @@ export class Presentation {
           if (under && under.kind === K.SLIPPERY && Math.abs(p.vx) > 170) this.sfx.play('slip', vol * 0.6, p.id);
         }
       }
-      this.prev.set(p.id, { alive: p.alive, onGround: p.onGround, vy: p.vy, state: p.state });
+      this.prev.set(p.id, { alive: p.alive, onGround: p.onGround, vy: p.vy, state: p.state, ghost: !!p.ghost });
+      if (prev && !prev.ghost && p.ghost) {                              // let go of the chain: a white puff
+        this.fx.poof(p.x + p.w / 2, p.y + p.h / 2);
+        this.sfx.play('poof', me ? 0.9 : 0.4, p.id);
+      }
+      const had = this.coinSeen.get(p.id);                                // a coin was just picked up
+      this.coinSeen.set(p.id, p.coins || 0);
+      if (had !== undefined && (p.coins || 0) > had) {
+        this.fx.coin(p.x + p.w / 2, p.y + p.h / 2, (p.coins || 0) - had);
+        this.sfx.play('coin', me ? 0.9 : 0.35, `c${p.id}`);
+      }
       if (p.gone) return;
+      if (p.ghost) { this._anim(p.id, i).clock += dt; return; }           // ghosts have nothing to animate here
 
       // animation context
       const inf = info.get(p.id);
@@ -197,8 +209,59 @@ export class Presentation {
   drawChains(ctx, view, now) { this.chain.draw(ctx, view, now, clamp((now - (this._cdt || now)) / 1000, 0.001, 0.05)); this._cdt = now; }
 
   drawPlayers(ctx, view, localId, now) {
-    const shown = view.players.filter((p) => !p.gone).sort((a, b) => (b.dead - a.dead) || ((a.id === localId) - (b.id === localId)));
-    for (const p of shown) this._anim(p.id, 0).draw(ctx, p, now);
+    // Ghosts first (behind everybody), then the fallen, then the living, you on top.
+    const shown = view.players.filter((p) => !p.gone).sort((a, b) => (!!b.ghost - !!a.ghost) || (b.dead - a.dead) || ((a.id === localId) - (b.id === localId)));
+    for (const p of shown) {
+      const a = this._anim(p.id, 0);
+      const fast = view.twist && view.twist.id === 'turbo' && p.alive && !p.ghost && Math.abs(p.vx) > 120;
+      if (fast) this._speedTrail(ctx, p, now);          // behind the body
+      if (p.ghost) a.drawGhost(ctx, p, now, p.id === localId); else a.draw(ctx, p, now);
+      if (p.braced) {                                   // gripping: two wedges dug in beside the feet
+        ctx.save();
+        ctx.fillStyle = '#5a4a6a';
+        const foot = p.y + p.h;
+        for (const [x, dir] of [[p.x - 2, -1], [p.x + p.w + 2, 1]]) {
+          ctx.beginPath(); ctx.moveTo(x, foot - 14); ctx.lineTo(x + dir * 10, foot); ctx.lineTo(x, foot); ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+  }
+
+  // TURBO: after-images, wind streaks and dust kicked up behind a running player.
+  _speedTrail(ctx, p, now) {
+    const dir = Math.sign(p.vx);
+    const power = Math.min(1, (Math.abs(p.vx) - 120) / 360);
+    const back = dir > 0 ? p.x : p.x + p.w;
+    ctx.save();
+    ctx.fillStyle = getColor(p.colorId).hex;
+    for (let i = 3; i >= 1; i--) {                     // after-images
+      ctx.globalAlpha = power * (0.4 - i * 0.1);
+      ctx.beginPath();
+      ctx.ellipse(p.x + p.w / 2 - dir * i * 15, p.y + p.h / 2, p.w / 2 - i * 2, p.h / 2 - i * 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 3; i++) {                      // wind streaks
+      const t = (now / 160 + i / 3) % 1;
+      const x = back - dir * (6 + t * 34);
+      const y = p.y + 6 + i * 11;
+      ctx.globalAlpha = power * (1 - t);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - dir * (12 + 18 * power), y); ctx.stroke();
+    }
+    if (p.onGround) {                                  // dust at the feet
+      ctx.fillStyle = '#e8dcc8';
+      for (let i = 0; i < 4; i++) {
+        const t = (now / 280 + i / 4) % 1;
+        ctx.globalAlpha = power * (1 - t) * 0.9;
+        ctx.beginPath();
+        ctx.arc(back - dir * t * 38, p.y + p.h - 3 - t * 12, 3 + t * 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
   }
 
   drawLiquid(ctx, view, now) { drawLiquid(ctx, view.hazard, view.mode, now, this.camTop); }
@@ -217,6 +280,8 @@ export class Presentation {
     }
     const me = alive.find((p) => p.id === localId && p.alive);
     if (me) drawLocalMarker(ctx, me, now);
+    const ghostMe = view.players.find((p) => p.id === localId && p.ghost && !p.gone);
+    if (ghostMe) { ctx.save(); ctx.globalAlpha = 0.7; drawLocalMarker(ctx, { ...ghostMe, hat: '' }, now); ctx.restore(); }   // find yourself
     this._drawEmotes(ctx, view, localId);
   }
 

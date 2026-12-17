@@ -2,7 +2,7 @@
 //
 // Kinds: NORMAL, START (the ground), SMALL, MOVING (slides sideways), SLIPPERY, FRAGILE (drops after a touch).
 
-import { WORLD, GAME, STAGE, PLATFORM_KIND as K } from './config.js';
+import { WORLD, GAME, STAGE, PLATFORM_KIND as K, PICKUP } from './config.js';
 
 let nextId = 1;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -127,6 +127,15 @@ export function generateStage(stage, ground) {
     prevSafe = row[0];
   }
 
+  // Coins: some platforms of the climb carry one (risky platforms more often). Only { pid, dx } here: the match owns the coins.
+  const coins = [];
+  for (const p of made) {
+    const chance = PICKUP.CHANCE + (p.kind === K.NORMAL ? 0 : PICKUP.RISKY_BONUS);
+    if (Math.random() < chance) coins.push({ pid: p.id, dx: Math.round(p.w * (0.5 + rand(-0.18, 0.18))) });
+  }
+  coins.sort(() => Math.random() - 0.5);
+  coins.length = Math.min(coins.length, PICKUP.MAX_PER_STAGE);
+
   const restY = Math.round(y - rand(70, 80));
   const rest = createGround(restY);
 
@@ -147,7 +156,7 @@ export function generateStage(stage, ground) {
     }
   }
   made.push(rest);
-  return { platforms: made, rest, restY };
+  return { platforms: made, rest, restY, coins };
 }
 
 // The rescue pickup's ledge: a small crumbling platform off the side of a main one, between minY and maxY.

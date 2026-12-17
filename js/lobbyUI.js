@@ -25,6 +25,14 @@ export class LobbyUI {
       const ok = await copyText(lobby.roomCode);
       toast(ok ? 'Room code copied!' : 'Could not copy. Select the code and copy it by hand.');
     });
+    $('#btn-copy-link').addEventListener('click', async () => {
+      const url = new URL(location.href);
+      url.search = '';
+      url.hash = '';
+      url.searchParams.set('room', lobby.roomCode);
+      const ok = await copyText(url.href);
+      toast(ok ? 'Invite link copied!' : 'Could not copy. Send your friends the room code instead.');
+    });
     this.readyBtn.addEventListener('click', () => lobby.toggleReady());
     this.startBtn.addEventListener('click', () => lobby.startGame());
     $('#btn-leave-lobby').addEventListener('click', onLeave);

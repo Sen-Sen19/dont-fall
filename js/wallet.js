@@ -23,11 +23,14 @@ export function buyHat(id) {
   return true;
 }
 
-// How many coins each player earned this match. Same maths on every computer, so it matches everywhere.
+// How many coins each player earned this match (coins picked up on the platforms + the end-of-match coins).
+// Same maths on every computer, so it matches everywhere. The picked-up coins are put in the wallet right when
+// they are taken (see hud.js), so only the rest is added at the end.
 export function payouts(view) {
   const out = new Map();
+  const picked = new Map(view.players.map((p) => [p.id, p.coins || 0]));
   const stages = Math.min(COINS.MAX_STAGE_COINS, (view.stagesCleared || 0) * COINS.PER_STAGE);
-  view.ranking.forEach((id, i) => out.set(id, COINS.BASE + stages + (COINS.PLACE[i] || 0)));
+  view.ranking.forEach((id, i) => out.set(id, COINS.BASE + stages + (COINS.PLACE[i] || 0) + (picked.get(id) || 0)));
   for (const aw of view.awards || []) out.set(aw.id, (out.get(aw.id) || 0) + COINS.AWARD);
   return out;
 }

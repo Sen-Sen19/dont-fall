@@ -2,7 +2,7 @@
 // It only changes how the character is DRAWN. The collision box never changes.
 // Face and body animation are kept separate, so any expression can run with any movement.
 
-import { PSTATE, HAZARD, WORLD, PLATFORM_KIND, HAT_BY_ID, getColor } from './config.js';
+import { PSTATE, HAZARD, WORLD, PLATFORM_KIND, HAT_BY_ID, SPIRIT, getColor } from './config.js';
 import { roundedRect } from './player.js';
 
 const INK = '#4b4358';
@@ -162,6 +162,45 @@ export class Animator {
     ctx.beginPath(); ctx.moveTo(-3.5, my); ctx.quadraticCurveTo(0, my + 1.5, 3.5, my + 0.5); ctx.stroke();
     ctx.fillStyle = 'rgba(160, 190, 220, 0.8)';                  // a little drip of water / glow
     ctx.beginPath(); ctx.ellipse(5.5, my + 3.5, 1.2, 2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // A ghost: a white square "blanket" with a wavy hem and two sleepy eyes. Very see-through (SPIRIT.ALPHA), so it never
+  // gets in the way of the players who are still climbing. `mine` = it is the local player's own ghost (a bit stronger).
+  drawGhost(ctx, p, now, mine) {
+    const t = now / 1000 + this.seed;
+    const w = p.w; const h = p.h;
+    const lean = clamp(p.vx / 1100, -0.22, 0.22);
+    ctx.save();
+    ctx.globalAlpha = mine ? SPIRIT.ALPHA_ME : SPIRIT.ALPHA;
+    ctx.translate(p.x + w / 2, p.y + h / 2 + Math.sin(t * 2.4) * 2.5);          // floats up and down a little
+    ctx.rotate(lean);
+    ctx.translate(-w / 2, -h / 2);                                              // now (0, 0) is the top-left of the box
+    const r = 9; const n = 4; const seg = w / n;
+    ctx.beginPath();
+    ctx.moveTo(r, 0);
+    ctx.lineTo(w - r, 0);
+    ctx.quadraticCurveTo(w, 0, w, r);
+    ctx.lineTo(w, h - 2);
+    for (let i = n - 1; i >= 0; i--) {                                          // wavy hem, right to left
+      const wob = Math.sin(t * 5 + i * 1.3) * 1.8;
+      ctx.quadraticCurveTo(seg * i + seg / 2, h + 5 + wob, seg * i, h - 2);
+    }
+    ctx.lineTo(0, r);
+    ctx.quadraticCurveTo(0, 0, r, 0);
+    ctx.closePath();
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#c3cde6';
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = INK; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(w * 0.33, h * 0.4, 2.6, 3.4, 0, 0, Math.PI * 2);
+    ctx.ellipse(w * 0.67, h * 0.4, 2.6, 3.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath(); ctx.arc(w * 0.5, h * 0.66, 2.3, 0, Math.PI * 2); ctx.stroke();   // little "o" mouth
     ctx.restore();
   }
 

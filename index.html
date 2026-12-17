@@ -6,7 +6,7 @@
   <title>Don't Fall!</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media=\'all\'">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -28,6 +28,18 @@
           <span class="fs-label">Fullscreen</span>
         </button>
       </div>
+    </section>
+
+    <!-- Settings -->
+    <section class="screen" id="screen-settings">
+      <h2 class="screen-title">Settings</h2>
+      <div class="card settings-card">
+        <label class="set-row"><span>Sound</span><input type="checkbox" id="set-sound"></label>
+        <label class="set-row"><span>Volume <b id="set-volume-text">100%</b></span><input type="range" id="set-volume" min="0" max="100" step="5"></label>
+        <label class="set-row"><span>Music <b id="set-music-text">100%</b></span><input type="range" id="set-music" min="0" max="100" step="5"></label>
+        <label class="set-row"><span>Screen shake</span><input type="checkbox" id="set-shake"></label>
+      </div>
+      <button class="btn" id="btn-settings-back" type="button">BACK</button>
     </section>
 
     <!-- Wardrobe: spend coins on hats -->
@@ -79,6 +91,7 @@
           <div class="room-code-row">
             <span class="room-code" id="lobby-code">-----</span>
             <button class="btn btn-small" id="btn-copy-code" type="button">Copy room code</button>
+            <button class="btn btn-small btn-primary" id="btn-copy-link" type="button">Copy invite link</button>
           </div>
         </div>
         <span class="count-pill" id="lobby-count">1 / 8 players</span>
@@ -116,6 +129,7 @@
       <div class="game-bar">
         <span class="muted small" id="game-hint"></span>
         <div class="bar-actions">
+          <button class="btn btn-small" id="btn-mute" type="button" aria-pressed="false">Mute</button>
           <button class="btn btn-small btn-fs js-fs" id="btn-fullscreen" type="button" aria-pressed="false" aria-label="Fullscreen" title="Fullscreen">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
             <span class="fs-label">Fullscreen</span>
@@ -150,12 +164,14 @@
           <div>Players <b id="hud-alive">0</b> / <span id="hud-total">0</span></div>
           <div>Stage <b id="hud-round">1</b></div>
           <div>Best <b id="hud-best">0</b></div>
+          <div>🪙 <b id="hud-coins">0</b></div>
         </div>
 
         <div class="hud hud-bottom">
           <span><kbd>A</kbd> <kbd>&larr;</kbd> Left</span>
           <span><kbd>D</kbd> <kbd>&rarr;</kbd> Right</span>
           <span><kbd>Space</kbd> <kbd>&uarr;</kbd> Jump / climb</span>
+          <span><kbd>S</kbd> <kbd>Shift</kbd> Brace</span>
           <span><kbd>1</kbd>-<kbd>8</kbd> Emotes</span>
         </div>
 
@@ -213,11 +229,16 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 11l6-6 6 6"/></svg>
       <span>JUMP</span>
     </button>
+    <button class="tc-btn tc-brace" id="btn-brace" data-key="b" type="button" tabindex="-1" aria-label="Brace">
+      <span>BRACE</span>
+    </button>
+    <!-- Joystick: replaces the three buttons while you are a ghost (fly in every direction) -->
+    <div class="joystick" id="joystick" aria-label="Fly joystick"><div class="joy-knob" id="joy-knob"></div></div>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="vendor/peerjs.min.js"></script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

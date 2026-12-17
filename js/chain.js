@@ -10,7 +10,7 @@
 //  * If a grounded player's neighbour is BELOW their platform, the chain bends over the platform corner:
 //    the hanging player hangs from the edge and pulls the grounded player toward it.
 
-import { CHAIN, WEIGHT, PLATFORM_KIND } from './config.js';
+import { BRACE, CHAIN, WEIGHT, PLATFORM_KIND } from './config.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -27,6 +27,21 @@ export function createLinks(ids) {
 // The chain splits cleanly into separate pieces; nothing is left dangling.
 export function removeLinksOf(links, id) {
   return links.filter((l) => l.a !== id && l.b !== id);
+}
+
+// A player is let go of the chain but the chain stays in one piece: their two neighbours are tied together.
+// The new link starts as long as the gap between the two (so nobody is yanked); rounds.js shortens it again.
+export function bridgeOut(links, id, byId) {
+  const mine = links.filter((l) => l.a === id || l.b === id);
+  const out = links.filter((l) => l.a !== id && l.b !== id);
+  if (mine.length === 2) {
+    const [a, b] = mine.map((l) => (l.a === id ? l.b : l.a));
+    const A = byId.get(a); const B = byId.get(b);
+    let len = CHAIN.LINK_LENGTH;
+    if (A && B) len = clamp(Math.hypot((A.x + A.w / 2) - (B.x + B.w / 2), (A.y + A.h / 2) - (B.y + B.h / 2)) + 2, CHAIN.LINK_LENGTH, 700);
+    out.push({ a, b, len, T: 0, ratio: 0 });
+  }
+  return out;
 }
 
 // Checks the rules: no duplicates, no loops, no branching (max two neighbours). Returns a problem string or ''.
@@ -79,6 +94,7 @@ export function groundHold(b, plat, load) {
   hold /= 1 + WEIGHT.HOLD_LOAD_FALLOFF * load;
   if (plat.kind === PLATFORM_KIND.SLIPPERY) hold *= WEIGHT.SLIPPERY_HOLD;
   if (b.dead) hold *= WEIGHT.DEAD_HOLD;
+  if (b.braced) hold *= BRACE.GRIP;
   return Math.max(0.6, hold);
 }
 
@@ -108,7 +124,7 @@ function prepare(b, plat, load) {
   if (b.onGround && plat) {
     b._wx = 1 / (m * groundHold(b, plat, load));
     b._wyDown = 0;                         // the platform holds you up
-    b._wyUp = 1 / (m * WEIGHT.LIFT_MASS);  // lifting a standing player is hard
+    b._wyUp = 1 / (m * WEIGHT.LIFT_MASS * (b.braced ? BRACE.GRIP : 1));  // lifting a standing player is hard
   } else {
     b._wx = 1 / m;
     b._wyDown = 1 / m;
