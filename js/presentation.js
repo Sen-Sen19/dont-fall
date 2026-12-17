@@ -2,7 +2,7 @@
 // Everything here is cosmetic and runs on every computer (host included) from the same synced view,
 // so sounds and effects always match real gameplay events. No gameplay logic in here.
 
-import { PSTATE, PLATFORM_KIND as K, HAZARD, CHAIN, WORLD, EMOTES, EMOTE, getColor } from './config.js';
+import { PSTATE, PLATFORM_KIND as K, HAZARD, CHAIN, WORLD, EMOTES, EMOTE, getColor, isHeadHat } from './config.js';
 import { Animator, drawLabel, statusOf } from './anim.js';
 import { Particles } from './fx.js';
 import { sfx } from './audio.js';
@@ -275,7 +275,7 @@ export class Presentation {
       const a = this._anim(p.id, 0);
       const hanging = p.state === PSTATE.HANGING || p.state === PSTATE.RECOVERING;
       const sy = 1 + a.sq * 0.34;
-      const headY = (hanging ? p.y - 12 : p.y + p.h - p.h * sy) - 6 - (p.hat ? 8 : 0) - (p.id === localId ? 20 : 0);
+      const headY = (hanging ? p.y - 12 : p.y + p.h - p.h * sy) - 6 - (isHeadHat(p.hat) ? 8 : 0) - (p.id === localId ? 20 : 0);
       drawLabel(ctx, p.name, p.x + p.w / 2 + Math.sin(a.lean) * 4, headY, statusOf(p, p.load || 0), p.colorId, now, placed, p.dead ? 0.8 : 1, this.camTop);
     }
     const me = alive.find((p) => p.id === localId && p.alive);

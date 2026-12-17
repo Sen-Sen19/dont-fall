@@ -2,7 +2,8 @@
 // It only changes how the character is DRAWN. The collision box never changes.
 // Face and body animation are kept separate, so any expression can run with any movement.
 
-import { PSTATE, HAZARD, WORLD, PLATFORM_KIND, HAT_BY_ID, SPIRIT, getColor } from './config.js';
+import { PSTATE, HAZARD, WORLD, PLATFORM_KIND, HAT_BY_ID, SPIRIT, getColor, isFaceItem } from './config.js';
+import { drawFaceItem, drawHeadArt } from './wearables.js';
 import { roundedRect } from './player.js';
 
 const INK = '#4b4358';
@@ -256,10 +257,15 @@ export class Animator {
     ctx.stroke();
 
     this._face(ctx, top, w, h);
-    if (p.hat && HAT_BY_ID[p.hat]) {                          // hat: sits on the head, tilts with the body
-      ctx.font = `${Math.round(w * 0.78)}px sans-serif`;
+    if (p.hat && HAT_BY_ID[p.hat]) {
+      const it = HAT_BY_ID[p.hat];
       ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-      ctx.fillText(HAT_BY_ID[p.hat].icon, 0, top + h * 0.12);
+      if (isFaceItem(p.hat)) {                                // glasses / mask: drawn over the face
+        drawFaceItem(ctx, p.hat, w, top, h);
+      } else if (!drawHeadArt(ctx, p.hat, w, top, h)) {         // hat: sits on the head, tilts with the body
+        ctx.font = `${Math.round(w * 0.78)}px sans-serif`;
+        ctx.fillText(it.icon, 0, top + h * 0.12);
+      }
     }
     ctx.restore();
   }

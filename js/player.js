@@ -3,7 +3,7 @@
 // The inverted triangle is only drawn above YOUR OWN character.
 // Other players do not get one, so the triangle tells you which one is you.
 
-import { getColor } from './config.js';
+import { getColor, isHeadHat } from './config.js';
 
 const MARKER_WIDTH = 20;
 const MARKER_HEIGHT = 14;
@@ -32,7 +32,7 @@ export function drawLocalMarker(ctx, p, now) {
   const color = getColor(p.colorId);
   const bob = Math.sin(now / 260) * 2; // tiny bob
   const cx = p.x + p.w / 2;
-  const tipY = p.y - MARKER_GAP - (p.hat ? 12 : 0) + bob;   // higher when wearing a hat
+  const tipY = p.y - MARKER_GAP - (isHeadHat(p.hat) ? 12 : 0) + bob;   // higher when wearing a hat
   const topY = tipY - MARKER_HEIGHT;
 
   ctx.beginPath();

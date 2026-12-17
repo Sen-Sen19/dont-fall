@@ -291,8 +291,89 @@ export const HATS = [
   { id: 'star',       icon: '⭐', name: 'Superstar',    price: 500 },
   { id: 'flame',      icon: '🔥', name: 'Hothead',      price: 600 },
   { id: 'planet',     icon: '🪐', name: 'Planet',       price: 800 },
+  { id: 'sunflower',  icon: '🌻', name: 'Sunflower',    price: 70 },
+  { id: 'bee',        icon: '🐝', name: 'Busy Bee',     price: 95 },
+  { id: 'icecream',   icon: '🍦', name: 'Ice Cream',    price: 110 },
+  { id: 'pizza',      icon: '🍕', name: 'Pizza Slice',  price: 130 },
+  { id: 'duck',       icon: '🦆', name: 'Duck',         price: 135 },
+  { id: 'melon',      icon: '🍉', name: 'Watermelon',   price: 140 },
+  { id: 'rescue',     icon: '⛑️', name: 'Rescue Helmet', price: 140 },
+  { id: 'cupcake',    icon: '🧁', name: 'Cupcake',      price: 150 },
+  { id: 'burger',     icon: '🍔', name: 'Burger',       price: 170 },
+  { id: 'penguin',    icon: '🐧', name: 'Penguin',      price: 240 },
+  { id: 'moon',       icon: '🌙', name: 'Crescent Moon', price: 330 },
+  { id: 'bolt',       icon: '⚡', name: 'Lightning',    price: 420 },
+  { id: 'rocket',     icon: '🚀', name: 'Rocket',       price: 700 },
+  { id: 'ufo',        icon: '🛸', name: 'Flying Saucer', price: 750 },
 ];
-export const HAT_BY_ID = Object.fromEntries(HATS.map((h) => [h.id, h]));
+
+// Masks and glasses sit ON THE FACE instead of on top of the head.
+// fy = where the middle of the item sits on the body (0 = top, 1 = bottom), size = emoji size relative to body width.
+// Hats, glasses and masks share ONE slot: wearing one takes the others off.
+export const GLASSES = [
+  { id: 'specs',    icon: '👓', name: 'Specs',        price: 30,  fy: 0.40, size: 0.80 },
+  { id: 'shades',   icon: '🕶️', name: 'Shades',       price: 60,  fy: 0.40, size: 0.80 },
+  { id: 'goggles',  icon: '🥽', name: 'Goggles',      price: 100, fy: 0.40, size: 0.84 },
+  // Drawn glasses (no emoji): art = shape + frame colour + lens colour. See wearables.js.
+  { id: 'round',    name: 'Round Frames',  price: 70,  fy: 0.40, size: 0.98, art: { shape: 'round',  frame: '#c9962b', lens: '#bfe6ff', alpha: 0.45 } },
+  { id: 'square',   name: 'Nerd Frames',   price: 90,  fy: 0.40, size: 0.98, art: { shape: 'square', frame: '#2d2a35', lens: '#dff3ff', alpha: 0.40 } },
+  { id: 'heartgl',  name: 'Heart Shades',  price: 130, fy: 0.40, size: 0.98, art: { shape: 'heart',  frame: '#d63a64', lens: '#ff8fb0', alpha: 0.75 } },
+  { id: 'stargl',   name: 'Star Shades',   price: 150, fy: 0.40, size: 0.98, art: { shape: 'star',   frame: '#d99a00', lens: '#ffe066', alpha: 0.80 } },
+  { id: 'visor',    name: 'Neon Visor',    price: 190, fy: 0.40, size: 0.98, art: { shape: 'visor',  frame: '#12a8c4', lens: '#38e8ff', alpha: 0.60 } },
+];
+export const MASKS = [
+  { id: 'surgical', icon: '😷', name: 'Face Mask',    price: 40,  fy: 0.50, size: 0.86 },
+  { id: 'drama',    icon: '🎭', name: 'Drama Mask',   price: 120, fy: 0.50, size: 0.86 },
+  { id: 'clown',    icon: '🤡', name: 'Clown',        price: 150, fy: 0.50, size: 0.86 },
+  { id: 'disguise', icon: '🥸', name: 'Disguise',     price: 180, fy: 0.50, size: 0.86 },
+  { id: 'diver',    icon: '🤿', name: 'Dive Mask',    price: 200, fy: 0.50, size: 0.86 },
+  { id: 'tengu',    icon: '👺', name: 'Tengu',        price: 220, fy: 0.50, size: 0.86 },
+  { id: 'ogre',     icon: '👹', name: 'Ogre',         price: 260, fy: 0.50, size: 0.86 },
+  { id: 'pig', icon: '🐷', name: 'Piggy', price: 120, fy: 0.50, size: 0.86 },
+  { id: 'cat', icon: '🐱', name: 'Kitty', price: 130, fy: 0.50, size: 0.86 },
+  { id: 'dog', icon: '🐶', name: 'Puppy', price: 130, fy: 0.50, size: 0.86 },
+  { id: 'monkey', icon: '🐵', name: 'Monkey', price: 140, fy: 0.50, size: 0.86 },
+  { id: 'bear', icon: '🐻', name: 'Bear', price: 160, fy: 0.50, size: 0.86 },
+  { id: 'panda', icon: '🐼', name: 'Panda', price: 160, fy: 0.50, size: 0.86 },
+  { id: 'fox', icon: '🦊', name: 'Fox', price: 170, fy: 0.50, size: 0.86 },
+  { id: 'tiger', icon: '🐯', name: 'Tiger', price: 190, fy: 0.50, size: 0.86 },
+  { id: 'cowboy', icon: '🤠', name: 'Cowboy', price: 200, fy: 0.50, size: 0.86 },
+  { id: 'lion', icon: '🦁', name: 'Lion', price: 210, fy: 0.50, size: 0.86 },
+  { id: 'robot', icon: '🤖', name: 'Robot', price: 230, fy: 0.50, size: 0.86 },
+  { id: 'alien', icon: '👽', name: 'Alien', price: 240, fy: 0.50, size: 0.86 },
+  { id: 'pumpkin', icon: '🎃', name: 'Pumpkin', price: 250, fy: 0.50, size: 0.86 },
+  { id: 'devil', icon: '😈', name: 'Little Devil', price: 270, fy: 0.50, size: 0.86 },
+  { id: 'ghost', icon: '👻', name: 'Ghost', price: 280, fy: 0.50, size: 0.86 },
+  { id: 'skull', icon: '💀', name: 'Skull', price: 300, fy: 0.50, size: 0.86 },
+];
+HATS.forEach((h) => { h.cat = 'hat'; });
+GLASSES.forEach((g) => { g.cat = 'glasses'; });
+MASKS.forEach((m) => { m.cat = 'mask'; });
+
+// EXCLUSIVE items: not in the shop. They are unlocked only by a secret link (?gift=CODE, see GIFT_CODES) and
+// then show up in a "Special" tab. Everybody in a match can SEE them, but nobody can buy them.
+// parts = a drawing on a 100 x 44 board (bottom edge sits on the head).
+export const SPECIAL = [
+  { id: 'royal', name: 'Royal Tiara', price: 0, size: 0.92, art: { parts: [
+    { d: 'M6 40L10 12L30 27L50 4L70 27L90 12L94 40Z', fill: '#ffd23f', stroke: '#c98a00' },
+    { d: 'M6 40H94', fill: 'none', stroke: '#c98a00' },
+    { d: 'M44 14a6 6 0 1 0 12 0a6 6 0 1 0 -12 0Z', fill: '#ff4d8d', stroke: '#c0245f' },
+    { d: 'M5 13a5 5 0 1 0 10 0a5 5 0 1 0 -10 0Z', fill: '#6ee7ff', stroke: '#1d9bb8' },
+    { d: 'M85 13a5 5 0 1 0 10 0a5 5 0 1 0 -10 0Z', fill: '#6ee7ff', stroke: '#1d9bb8' },
+    { d: 'M26 31a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0Z', fill: '#ffffff', stroke: '#c98a00' },
+    { d: 'M67 31a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0Z', fill: '#ffffff', stroke: '#c98a00' },
+  ] } },
+];
+SPECIAL.forEach((x) => { x.cat = 'special'; });
+
+// Secret codes -> exclusive item. Only a scrambled version of the code is stored here (make one with
+// `node tools/gift-hash.mjs "your secret"`), so the code can't be read from the source.
+export const GIFT_CODES = { '20a7w3bb8u6': 'royal' };
+
+export const WEARABLES = [...HATS, ...GLASSES, ...MASKS, ...SPECIAL];
+export const HAT_BY_ID = Object.fromEntries(WEARABLES.map((h) => [h.id, h]));
+export const isFaceItem = (id) => !!HAT_BY_ID[id] && (HAT_BY_ID[id].cat === 'glasses' || HAT_BY_ID[id].cat === 'mask');   // glasses / masks
+export const isHeadHat = (id) => !!HAT_BY_ID[id] && (HAT_BY_ID[id].cat === 'hat' || HAT_BY_ID[id].cat === 'special');
 
 // End-of-match coins: everybody gets BASE + PER_STAGE per cleared stage; places and awards add a bonus.
 export const COINS = {

@@ -1,6 +1,6 @@
 // Coins and hats, kept on THIS device only (localStorage). Nothing is sent anywhere.
 
-import { HAT_BY_ID, COINS } from './config.js';
+import { HAT_BY_ID, COINS, GIFT_CODES } from './config.js';
 
 const K = { coins: 'dontfall.coins', owned: 'dontfall.hats', worn: 'dontfall.hat' };
 const read = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
@@ -33,4 +33,21 @@ export function payouts(view) {
   view.ranking.forEach((id, i) => out.set(id, COINS.BASE + stages + (COINS.PLACE[i] || 0) + (picked.get(id) || 0)));
   for (const aw of view.awards || []) out.set(aw.id, (out.get(aw.id) || 0) + COINS.AWARD);
   return out;
+}
+
+// ---- Secret gifts: ?gift=CODE unlocks an exclusive item on THIS device ----
+export function giftHash(str) {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) { const ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+// Returns the unlocked item id, or '' when the code is wrong.
+export function redeemGift(code) {
+  const id = GIFT_CODES[giftHash(String(code || '').trim())];
+  if (!id || !HAT_BY_ID[id]) return '';
+  if (!ownsHat(id)) write(K.owned, [...ownedHats(), id]);
+  write(K.worn, id);
+  return id;
 }

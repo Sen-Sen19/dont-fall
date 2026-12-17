@@ -1,8 +1,9 @@
 // Wardrobe screen: spend coins on hats and pick the one you wear. Everything is saved on this device.
 
 import { $, showScreen, toast } from './ui.js';
-import { HATS, HAT_BY_ID } from './config.js';
-import { getCoins, ownsHat, equippedHat, equipHat, buyHat } from './wallet.js';
+import { WEARABLES, HAT_BY_ID } from './config.js';
+import { wearElement } from './wearables.js';
+import { getCoins, addCoins, ownsHat, equippedHat, equipHat, buyHat, redeemGift } from './wallet.js';
 
 function renderPreview() {
   const hat = equippedHat();
@@ -10,20 +11,17 @@ function renderPreview() {
   box.innerHTML = '<div class="vbody dn0"><i class="arm l"></i><i class="arm r"></i><div class="face ex0"></div></div><div class="vname">You</div>';
   box.querySelector('.face').style.cssText = 'background:#a9d4f5;border-color:#7bb0dd';
   box.querySelectorAll('.arm').forEach((a) => { a.style.background = '#7bb0dd'; });
-  if (hat) {
-    const h = document.createElement('span');
-    h.className = 'vhat'; h.textContent = HAT_BY_ID[hat].icon;
-    box.querySelector('.vbody').append(h);
-  }
+  if (hat) box.querySelector('.vbody').append(wearElement(hat));
 }
 
-function card({ id, icon, name, price }) {
+function card({ id, icon, name, price, art }) {
   const owned = id === '' || ownsHat(id);
   const worn = equippedHat() === id;
   const c = document.createElement('div');
   c.className = `hat-card${worn ? ' is-worn' : ''}`;
   c.innerHTML = '<div class="hat-ico"></div><div class="hat-name"></div><button class="btn btn-small" type="button"></button>';
-  c.querySelector('.hat-ico').textContent = icon;
+  if (art) { const w = wearElement(id); w.className = 'hat-art'; w.style.top = ''; c.querySelector('.hat-ico').append(w); }
+  else c.querySelector('.hat-ico').textContent = icon;
   c.querySelector('.hat-name').textContent = name;
   const b = c.querySelector('button');
   if (worn) { b.textContent = 'WEARING'; b.disabled = true; }
@@ -37,16 +35,62 @@ function card({ id, icon, name, price }) {
   return c;
 }
 
+// Hats, glasses and masks are ONE slot: wearing something from any tab takes off whatever was on before.
+const TABS = [
+  { cat: 'hat', label: '🎩 Hats', none: 'No hat' },
+  { cat: 'glasses', label: '🕶️ Glasses', none: 'No glasses' },
+  { cat: 'mask', label: '🎭 Masks', none: 'No mask' },
+  { cat: 'special', label: '💖 Special', none: 'No special', secret: true },   // only shown once a gift is unlocked
+];
+let tab = 'hat';
+
+function renderTabs() {
+  const bar = $('#wd-tabs');
+  bar.textContent = '';
+  const worn = HAT_BY_ID[equippedHat()];
+  TABS.forEach((t) => {
+    if (t.secret && !WEARABLES.some((w) => w.cat === t.cat && ownsHat(w.id))) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `wd-tab${t.cat === tab ? ' is-active' : ''}${worn && worn.cat === t.cat ? ' has-worn' : ''}`;
+    b.textContent = t.label;
+    b.addEventListener('click', () => { tab = t.cat; render(); });
+    bar.append(b);
+  });
+}
+
 function render() {
   $('#wd-coins').textContent = String(getCoins());
   renderPreview();
+  renderTabs();
   const grid = $('#hat-grid');
   grid.textContent = '';
-  grid.append(card({ id: '', icon: '🚫', name: 'No hat', price: 0 }));
-  HATS.forEach((h) => grid.append(card(h)));
+  const t = TABS.find((x) => x.cat === tab);
+  grid.append(card({ id: '', icon: '🚫', name: t.none, price: 0 }));
+  WEARABLES.filter((w) => w.cat === tab && (w.cat !== 'special' || ownsHat(w.id))).forEach((w) => grid.append(card(w)));
 }
 
 export function initWardrobe() {
+  // Testing shortcut for phones: open the game with  ?coins=5000  to add coins to this device (then the param is removed).
+  try {                                       // secret gift link:  ?gift=CODE
+    const g = new URL(location.href);
+    const code = g.searchParams.get('gift');
+    if (code) {
+      const id = redeemGift(code);
+      g.searchParams.delete('gift');
+      history.replaceState(null, '', g.pathname + (g.search || '') + g.hash);
+      if (id) { tab = HAT_BY_ID[id].cat; setTimeout(() => toast(`💖 A special gift just for you: ${HAT_BY_ID[id].name}!`), 600); }
+    }
+  } catch { /* ignore */ }
+  try {
+    const u = new URL(location.href);
+    const n = Number(u.searchParams.get('coins'));
+    if (n > 0 && n <= 100000) {
+      addCoins(n);
+      u.searchParams.delete('coins');
+      history.replaceState(null, '', u.pathname + (u.search || '') + u.hash);
+    }
+  } catch { /* ignore */ }
   const chip = () => { $('#menu-coins').textContent = `🪙 ${getCoins()}`; };
   chip();
   document.addEventListener('screenchange', (e) => { if (e.detail === 'main') chip(); });
