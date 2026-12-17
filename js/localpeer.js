@@ -43,6 +43,9 @@ export class LocalPeer extends Emitter {
 
   reconnect() {}
 
+  // Host: tell server.js about this lobby so it can appear in the public list (or leave it).
+  publish(info) { this._send({ t: 'publish', ...info }); }
+
   destroy() {
     this.destroyed = true;
     this.conns.clear();

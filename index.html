@@ -66,6 +66,7 @@
         <div class="card">
           <h3>Create lobby</h3>
           <p class="muted">Start a room and share the code with your friends.</p>
+          <label class="set-row" id="create-public-row" hidden><span>Public <span class="muted small">(shows in the lobby list)</span></span><input type="checkbox" id="create-public"></label>
           <button class="btn btn-primary btn-wide" id="btn-create" type="button">CREATE LOBBY</button>
           <p class="error-text" id="create-error" role="alert"></p>
         </div>
@@ -78,6 +79,14 @@
           <button class="btn btn-pink btn-wide" id="btn-join" type="button">JOIN LOBBY</button>
           <p class="error-text" id="join-error" role="alert"></p>
         </div>
+      </div>
+
+      <div class="card lobby-list-card" id="lobby-list-card" hidden>
+        <div class="ll-head"><h3>Open lobbies</h3><button class="btn btn-small" id="btn-ll-refresh" type="button">Refresh</button></div>
+        <ul class="ll-list" id="ll-list"></ul>
+        <p class="muted small" id="ll-empty">No open lobbies right now. Create one!</p>
+        <button class="btn btn-pink btn-wide" id="btn-quick-join" type="button">QUICK JOIN</button>
+        <p class="error-text" id="ll-error" role="alert"></p>
       </div>
 
       <button class="btn" id="btn-mp-back" type="button">BACK</button>
@@ -114,6 +123,7 @@
           <button class="btn btn-ready btn-wide" id="btn-ready" type="button">I'M READY</button>
 
           <div class="host-controls" id="host-controls" hidden>
+            <label class="set-row" id="public-row" hidden><span>Public lobby <span class="muted small">(anyone can join)</span></span><input type="checkbox" id="lobby-public"></label>
             <button class="btn btn-primary btn-wide" id="btn-start" type="button" disabled>START GAME</button>
             <p class="muted small" id="start-hint"></p>
           </div>

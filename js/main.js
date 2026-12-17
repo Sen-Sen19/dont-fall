@@ -10,6 +10,7 @@ import { $, showScreen, toast } from './ui.js';
 import { initWardrobe } from './wardrobe.js';
 import { initSettings } from './settingsUI.js';
 import './music.js';
+import { initLobbyList } from './lobbylist.js';
 
 const network = new Network();
 const lobby = new Lobby(network);
@@ -79,24 +80,27 @@ lobby.onClosed = (reason) => {
 
 $('#btn-leave-match').addEventListener('click', leaveToMenu);
 
+async function joinLobby(code, name) {
+  await lobby.joinLobby(code, name);
+  lobbyUI.render();
+  showScreen('lobby');
+  toast(network.via === 'local' ? 'Connected on the local network' : 'Connected online');
+}
+
 initSoloOptions();
 initWardrobe();
 initSettings();
 initMenu({
   onSolo: (name) => openSoloSetup(() => lobby.startSolo(name, soloSettings.bots)),
   onCreate: async (name) => {
-    await lobby.createLobby(name);
+    await lobby.createLobby(name, $('#create-public').checked && !$('#create-public-row').hidden);
     lobbyUI.render();
     showScreen('lobby');
     toast(network.via === 'local' ? 'Connected on the local network' : 'Connected online');
   },
-  onJoin: async (code, name) => {
-    await lobby.joinLobby(code, name);
-    lobbyUI.render();
-    showScreen('lobby');
-    toast(network.via === 'local' ? 'Connected on the local network' : 'Connected online');
-  },
+  onJoin: joinLobby,
 });
+initLobbyList({ onJoin: joinLobby });
 
 // For testing only: open the page with ?debug to reach the game from the browser console.
 if (new URLSearchParams(location.search).has('debug')) window.__dontfall = { game, lobby };

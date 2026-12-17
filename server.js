@@ -13,6 +13,19 @@ app.get('/local-peer.json', (_req, res) => res.json({ relay: '/relay' }));
 for (const dir of ['css', 'js', 'vendor', 'assets']) app.use(`/${dir}`, express.static(path.join(__dirname, dir)));
 app.get('/', (_req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 
+// Public lobby list. Hosts publish their lobby over their socket; private lobbies are never listed.
+const lobbies = new Map();   // room id -> { code, name, count, max, open }
+const MAX_LISTED = 8;
+let listCache = { at: 0, json: '[]' };
+app.get('/lobbies', (_req, res) => {
+  const now = Date.now();
+  if (now - listCache.at > 1000) {        // at most one rebuild per second, however many players refresh
+    const open = [...lobbies.values()].filter((l) => l.open && l.count < l.max).slice(0, 50);
+    listCache = { at: now, json: JSON.stringify(open.map(({ code, name, count, max }) => ({ code, name, count, max }))) };
+  }
+  res.set('Cache-Control', 'no-store').type('json').send(listCache.json);
+});
+
 const server = app.listen(PORT, '0.0.0.0', () => {
   console.log("\nDon't Fall! is running. Open one of these on every device (same Wi-Fi):");
   for (const list of Object.values(os.networkInterfaces())) {
@@ -40,6 +53,14 @@ new WebSocketServer({ server, path: '/relay' }).on('connection', (ws) => {
       return;
     }
     if (!ws.id) return;
+    if (m.t === 'publish') {                              // a host lists (or unlists) its lobby
+      if (!ws.id.startsWith('dontfall-')) return;
+      if (!m.public) { lobbies.delete(ws.id); return; }
+      const name = String(m.name ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 20) || 'Player';
+      const count = Math.max(1, Math.min(MAX_LISTED, Math.floor(Number(m.count)) || 1));
+      lobbies.set(ws.id, { code: ws.id.slice('dontfall-'.length), name, count, max: MAX_LISTED, open: m.open === true });
+      return;
+    }
     const other = peers.get(m.to);
     if (m.t === 'connect') {
       if (!other) { send(ws, { t: 'error', type: 'peer-unavailable' }); return; }
@@ -55,6 +76,7 @@ new WebSocketServer({ server, path: '/relay' }).on('connection', (ws) => {
   ws.on('close', () => {
     if (!ws.id || peers.get(ws.id) !== ws) return;
     for (const id of [...ws.links]) unlink(ws, id);
+    lobbies.delete(ws.id);
     peers.delete(ws.id);
   });
 });

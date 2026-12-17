@@ -199,6 +199,11 @@ export class Network {
     this.connections.forEach((conn) => { if (conn.open) conn.send(msg); });
   }
 
+  // Host only, and only on our own server (online PeerJS rooms have no directory).
+  publishLobby(info) {
+    if (this.role === 'host' && this.via === 'local' && this.peer && this.peer.publish) this.peer.publish(info);
+  }
+
   kick(peerId) {
     const conn = this.connections.get(peerId);
     if (conn) conn.close();

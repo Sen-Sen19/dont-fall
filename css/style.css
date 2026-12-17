@@ -1040,3 +1040,14 @@ body.match-over .touch-controls, body.match-over .hud-bottom, body.match-over .e
 }
 .tc-brace.is-resting { filter: grayscale(0.8); opacity: 0.5; }
 .touch-controls.is-ghost .tc-brace { display: none; }
+
+/* Open lobbies list (multiplayer screen) */
+.lobby-list-card { margin-top: 14px; }
+.lobby-list-card[hidden], #create-public-row[hidden], #public-row[hidden] { display: none; }
+.ll-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.ll-head h3 { margin: 0; }
+.ll-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; max-height: 240px; overflow-y: auto; }
+.ll-row .btn { flex: none; }
+#create-public-row { min-height: 36px; margin-top: auto; }
+#create-public-row + .btn { margin-top: 6px; }
+#public-row { margin-bottom: 8px; }

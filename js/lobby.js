@@ -52,6 +52,7 @@ export class Lobby {
     this.started = false;
     this.matchOver = false;
     this.solo = false;   // TEMPORARY solo test: one player, no network at all
+    this.isPublic = false;   // host: shown in the public lobby list (private = code only)
   }
 
   // ---------- Read-only helpers ----------
@@ -59,6 +60,7 @@ export class Lobby {
   find(id) { return this.players.find((p) => p.id === id); }
   get localPlayer() { return this.find(this.localId); }
   get isFull() { return this.players.length >= MAX_PLAYERS; }
+  get canPublish() { return this.isHost && !this.solo && this.net.via === 'local'; }
   get readyCount() { return this.players.filter((p) => p.ready).length; }
   get canStart() {
     return this.isHost && !this.started && this.readyCount >= MIN_READY_TO_START;
@@ -67,7 +69,7 @@ export class Lobby {
 
   // ---------- Entering and leaving ----------
 
-  async createLobby(name) {
+  async createLobby(name, isPublic = false) {
     this.net.close();
     this._resetState();
     const code = await this.net.hostRoom();
@@ -76,6 +78,8 @@ export class Lobby {
     this.hostId = this.localId;
     this.roomCode = code;
     this.players = [this._newPlayer(this.localId, name, equippedHat())];
+    this.isPublic = !!isPublic && this.net.via === 'local';
+    this._publish();
     this.onChange();
   }
 
@@ -123,6 +127,7 @@ export class Lobby {
 
   leave() {
     if (this.isHost) {
+      this.net.publishLobby({ public: false });
       this.net.broadcast({ type: MSG.LOBBY_CLOSED });
       this.net.close(250);
     } else {
@@ -148,9 +153,30 @@ export class Lobby {
 
   // ---------- Host-only actions ----------
 
+  // Host: show or hide this lobby in the public list.
+  setPublic(value) {
+    if (!this.canPublish) return;
+    this.isPublic = !!value;
+    this._publish();
+    this.onChange();
+  }
+
+  // Host: tell the server what to list. Only lobbies that are open (not started, not full) can be joined from the list.
+  _publish() {
+    if (!this.isHost || this.solo) return;
+    const host = this.find(this.hostId);
+    this.net.publishLobby({
+      public: this.isPublic,
+      name: host ? host.name : 'Player',
+      count: this.players.length,
+      open: !this.started && !this.isFull,
+    });
+  }
+
   startGame() {
     if (!this.canStart) return;
     this.started = true;
+    this._publish();
     this.gone.clear();
     const roster = this._roster();
     this.net.broadcast({ type: MSG.START_GAME, players: roster });
@@ -197,6 +223,7 @@ export class Lobby {
     this.players.forEach((p) => { p.ready = !!p.bot || this.solo; });
     if (!this.solo && this.players.length < MIN_READY_TO_START) { this.returnToLobby(); return; }
     this.started = true;
+    this._publish();
     this.gone.clear();
     const roster = this._roster();
     this.net.broadcast({ type: MSG.START_GAME, players: roster });
@@ -305,6 +332,7 @@ export class Lobby {
     this.players.forEach((p) => {
       if (p.id !== this.localId) this.net.sendTo(p.id, state);
     });
+    this._publish();
     this.onChange();
   }
 

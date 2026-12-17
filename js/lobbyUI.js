@@ -18,6 +18,8 @@ export class LobbyUI {
     this.clientHint = $('#client-hint');
     this.startBtn = $('#btn-start');
     this.startHint = $('#start-hint');
+    this.publicRow = $('#public-row');
+    this.publicBox = $('#lobby-public');
 
     this._buildColorGrid();
 
@@ -35,6 +37,7 @@ export class LobbyUI {
     });
     this.readyBtn.addEventListener('click', () => lobby.toggleReady());
     this.startBtn.addEventListener('click', () => lobby.startGame());
+    this.publicBox.addEventListener('change', () => lobby.setPublic(this.publicBox.checked));
     $('#btn-leave-lobby').addEventListener('click', onLeave);
   }
 
@@ -134,6 +137,8 @@ export class LobbyUI {
     this.hostControls.hidden = !lobby.isHost;
     this.clientHint.hidden = lobby.isHost;
 
+    this.publicRow.hidden = !lobby.canPublish;   // needs our own server
+    this.publicBox.checked = lobby.isPublic;
     this.startBtn.disabled = !lobby.canStart;
     this.startHint.textContent = lobby.canStart
       ? 'Everyone ready? Press start!'
