@@ -3,7 +3,7 @@
 // Face and body animation are kept separate, so any expression can run with any movement.
 
 import { PSTATE, HAZARD, WORLD, PLATFORM_KIND, HAT_BY_ID, SPIRIT, getColor, isFaceItem } from './config.js';
-import { drawFaceItem, drawHeadArt, drawWearBack, wearPose } from './wearables.js';
+import { drawFaceItem, drawHeadArt, drawWearBack, wearPose, poseCfg } from './wearables.js';
 import { roundedRect } from './player.js';
 
 const INK = '#4b4358';
@@ -218,9 +218,10 @@ export class Animator {
 
     ctx.save();
     ctx.translate(px, py);
-    const steady = p.hat && wearPose(p.hat) ? 0.4 : 1;                          // a posed outfit stays more upright and steady
-    ctx.rotate(this.lean * steady);
-    ctx.scale(1 + (sx - 1) * steady, 1 + (sy - 1) * steady);
+    const pz = p.hat ? poseCfg(p.hat) : null;                                   // a posed outfit has its own stance
+    const steady = pz ? pz.steady : 1;
+    ctx.rotate(this.lean * steady + (pz && !hanging ? pz.tilt : 0));
+    ctx.scale((1 + (sx - 1) * steady) * (pz && !hanging ? pz.sx : 1), (1 + (sy - 1) * steady) * (pz && !hanging ? pz.sy : 1));
     const top = hanging ? 0 : -h;
 
     if (p.hat) drawWearBack(ctx, p.hat, w, top, h, now);                       // cape: behind everything

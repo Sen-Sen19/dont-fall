@@ -393,12 +393,30 @@ export const SPECIAL = [
       { d: 'M67 31a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0Z', fill: '#ffffff', stroke: '#c98a00' },
     ] },
   ] } },
+  // WEB HERO: red web-pattern mask, one arm up shooting a web, crouched stance. Its own pose ('hero').
+  { id: 'webhero', icon: '🕷️', name: 'Web Hero', price: 0, pose: 'hero', previewOnly: true, art: { layers: [
+    { z: 'front', anchor: 'top', x: 0, y: -0.03, w: 1.06, vbH: 100, parts: [
+      { d: 'M14 0H86Q100 0 100 14V86Q100 100 86 100H14Q0 100 0 86V14Q0 0 14 0Z', fill: '#d62839', stroke: '#7a0f1b', lw: 3 },
+      { d: 'M50 50L50 0M50 50L92 8M50 50L100 50M50 50L92 92M50 50L50 100M50 50L8 92M50 50L0 50M50 50L8 8', fill: 'none', stroke: '#6f0f1d', lw: 1.6 },
+      { d: 'M50.0 34.0Q55.6 37.6 63.4 36.6Q62.4 44.4 66.0 50.0Q62.4 55.6 63.4 63.4Q55.6 62.4 50.0 66.0Q44.4 62.4 36.6 63.4Q37.6 55.6 34.0 50.0Q37.6 44.4 36.6 36.6Q44.4 37.6 50.0 34.0ZM50.0 21.0Q60.2 27.6 74.4 25.6Q72.4 39.8 79.0 50.0Q72.4 60.2 74.4 74.4Q60.2 72.4 50.0 79.0Q39.8 72.4 25.6 74.4Q27.6 60.2 21.0 50.0Q27.6 39.8 25.6 25.6Q39.8 27.6 50.0 21.0ZM50.0 8.0Q64.8 17.5 85.3 14.7Q82.5 35.2 92.0 50.0Q82.5 64.8 85.3 85.3Q64.8 82.5 50.0 92.0Q35.2 82.5 14.7 85.3Q17.5 64.8 8.0 50.0Q17.5 35.2 14.7 14.7Q35.2 17.5 50.0 8.0Z', fill: 'none', stroke: '#6f0f1d', lw: 1.6 },
+      { d: 'M10 13C13 24 28 33 47 48C38 60 14 64 6 49C2 38 7 22 10 13Z', fill: '#0a0a0a' },        // eyes: thick black outline with a pointed horn on the outer top corner
+      { d: 'M90 13C87 24 72 33 53 48C62 60 86 64 94 49C98 38 93 22 90 13Z', fill: '#0a0a0a' },
+      { d: 'M11 33C22 34 34 41 42 48C34 57 15 59 10 48C8 42 9 37 11 33Z', fill: '#ffffff' },        // big white lenses slanting down toward the middle
+      { d: 'M89 33C78 34 66 41 58 48C66 57 85 59 90 48C92 42 91 37 89 33Z', fill: '#ffffff' },
+    ] },
+    { z: 'front', pose: true, anchor: 'top', x: 1.35, y: -0.99, w: 0.8, vbH: 80, parts: [
+      { d: 'M0 80Q30 50 72 12', fill: 'none', stroke: '#6b7a99', lw: 5.5 },
+      { d: 'M0 80Q30 50 72 12', fill: 'none', stroke: '#ffffff', lw: 2.6 },
+      { d: 'M72 12L88.0 12.0M72 12L80.0 25.9M72 12L64.0 25.9M72 12L56.0 12.0M72 12L64.0 -1.9M72 12L80.0 -1.9M79.0 12.0Q76.3 14.5 75.5 18.1Q72.0 17.0 68.5 18.1Q67.7 14.5 65.0 12.0Q67.7 9.5 68.5 5.9Q72.0 7.0 75.5 5.9Q76.3 9.5 79.0 12.0ZM85.0 12.0Q80.0 16.6 78.5 23.3Q72.0 21.2 65.5 23.3Q64.0 16.6 59.0 12.0Q64.0 7.4 65.5 0.7Q72.0 2.8 78.5 0.7Q80.0 7.4 85.0 12.0Z', fill: 'none', stroke: '#6b7a99', lw: 3.6 },
+      { d: 'M72 12L88.0 12.0M72 12L80.0 25.9M72 12L64.0 25.9M72 12L56.0 12.0M72 12L64.0 -1.9M72 12L80.0 -1.9M79.0 12.0Q76.3 14.5 75.5 18.1Q72.0 17.0 68.5 18.1Q67.7 14.5 65.0 12.0Q67.7 9.5 68.5 5.9Q72.0 7.0 75.5 5.9Q76.3 9.5 79.0 12.0ZM85.0 12.0Q80.0 16.6 78.5 23.3Q72.0 21.2 65.5 23.3Q64.0 16.6 59.0 12.0Q64.0 7.4 65.5 0.7Q72.0 2.8 78.5 0.7Q80.0 7.4 85.0 12.0Z', fill: 'none', stroke: '#ffffff', lw: 1.6 },
+    ] },
+  ] } },
 ];
 SPECIAL.forEach((x) => { x.cat = 'special'; });
 
 // Secret codes -> exclusive item. Only a scrambled version of the code is stored here (make one with
 // `node tools/gift-hash.mjs "your secret"`), so the code can't be read from the source.
-export const GIFT_CODES = { '20a7w3bb8u6': 'royal' };
+export const GIFT_CODES = { '20a7w3bb8u6': 'royal', '2fk8zwjgkig': 'webhero' };
 
 export const WEARABLES = [...HATS, ...GLASSES, ...MASKS, ...SPECIAL];
 export const HAT_BY_ID = Object.fromEntries(WEARABLES.map((h) => [h.id, h]));

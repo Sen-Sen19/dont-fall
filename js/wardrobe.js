@@ -13,7 +13,7 @@ function renderPreview() {
   box.querySelector('.face').style.cssText = `background:${col.hex};border-color:${col.dark}`;
   box.querySelectorAll('.arm').forEach((a) => { a.style.background = col.dark; });
   box.classList.add('is-cheer');
-  if (hat) { attachWear(box.querySelector('.vbody'), hat); if (wearPose(hat)) box.classList.remove('is-cheer'); }
+  if (hat) { attachWear(box.querySelector('.vbody'), hat, true); if (wearPose(hat, true)) box.classList.remove('is-cheer'); }
 }
 
 function card({ id, icon, name, price, art }) {

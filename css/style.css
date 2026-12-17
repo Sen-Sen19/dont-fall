@@ -945,6 +945,10 @@ body.match-over .touch-controls, body.match-over .hud-bottom, body.match-over .e
 .pose-queen .arm { animation: none !important; }
 .pose-queen .arm.r { right: -10%; top: 16%; height: 38%; transform: rotate(-3deg); }   /* holds the staff */
 .pose-queen .arm.l { transform: rotate(5deg); }                                        /* relaxed at her side */
+.pose-hero { transform: rotate(-6deg) scale(1.05, 0.94); transform-origin: 50% 100%; }
+.pose-hero .arm { animation: none !important; background: #b01e2e !important; width: 14%; }
+.pose-hero .arm.r { right: -6%; top: 24%; height: 72%; transform: rotate(-145deg); }   /* arm up and out, shooting a web */
+.pose-hero .arm.l { left: -10%; transform: rotate(35deg); }                            /* other arm back */
 .vlayer { position: absolute; pointer-events: none; }
 .vlayer.vsway { transform-origin: 50% 0; animation: cape-sway 2.4s ease-in-out infinite alternate; }
 @keyframes cape-sway { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }

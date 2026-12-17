@@ -64,6 +64,7 @@ function drawLayers(ctx, id, w, top, h, now, z) {
   if (!layers) return false;
   for (const L of layers) {
     if ((z === 'back') !== (L.z === 'back')) continue;
+    if (L.pose && !wearPose(id)) continue;                                // pose-only parts (the web) only when the pose is on
     const s = (w * L.w) / 100;
     ctx.save();
     ctx.translate(L.x * w, layerTop(L, w, top, h));
@@ -84,10 +85,28 @@ function drawLayers(ctx, id, w, top, h, now, z) {
 }
 export const drawWearBack = (ctx, id, w, top, h, now) => drawLayers(ctx, id, w, top, h, now, 'back');
 // An outfit can have its own POSE (it.pose): 'queen' = standing tall and still, one hand holding the staff.
-export const wearPose = (id) => (HAT_BY_ID[id] && HAT_BY_ID[id].pose) || '';
+// previewOnly poses (Web Hero) are only shown in the Wardrobe preview (preview = true); in the game he moves like everybody else.
+export const wearPose = (id, preview = false) => {
+  const it = HAT_BY_ID[id];
+  return it && it.pose && (!it.previewOnly || preview) ? it.pose : '';
+};
+// How a pose changes the body in the game: steady = how much of the normal wobble stays (1 = all), tilt = constant lean, sx / sy = stance (crouch).
+const POSES = {
+  queen: { steady: 0.4, tilt: 0, sx: 1, sy: 1, arm: null },
+  hero: { steady: 0.7, tilt: -0.1, sx: 1.07, sy: 0.92, arm: '#b01e2e' },
+};
+export const poseCfg = (id) => POSES[wearPose(id)] || null;
 
 // Canvas: the arms of a pose, drawn under the staff's hand. Only when she is standing (hanging uses the climbing arms).
 function drawPoseArms(ctx, pose, w, top, h, color) {
+  if (pose === 'hero') {                                  // right arm up and out (shooting a web), left arm back and bent
+    ctx.save();
+    ctx.strokeStyle = POSES.hero.arm; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(w / 2 - 2, top + h * 0.3); ctx.lineTo(w * 0.95, top - 0.35 * h); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-w / 2 + 2, top + h * 0.35); ctx.lineTo(-w * 0.72, top + h * 0.7); ctx.stroke();
+    ctx.restore();
+    return;
+  }
   if (pose !== 'queen') return;
   ctx.save();
   ctx.strokeStyle = color.dark; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
@@ -104,18 +123,20 @@ export function drawHeadArt(ctx, id, w, top, h, now = 0, opts = {}) {
 }
 
 // DOM: put an item on a .vbody. Cape layers go FIRST (so they paint behind the face), the rest on top.
-export function attachWear(vbody, id) {
+export function attachWear(vbody, id, preview = false) {
   const it = HAT_BY_ID[id];
   if (!it) return;
   const layers = it.art && it.art.layers;
-  if (it.pose) {                                                           // a pose stands still: no dance
-    vbody.classList.add(`pose-${it.pose}`);
+  const pose = wearPose(id, preview);
+  if (pose) {                                                              // a pose stands still: no dance
+    vbody.classList.add(`pose-${pose}`);
     vbody.classList.forEach((c) => { if (/^dn\d$/.test(c)) vbody.classList.remove(c); });
     vbody.style.animationDelay = '';
   }
   if (!layers) { vbody.append(wearElement(id)); return; }
   const F = 'var(--f, 40px)';
   for (const L of layers) {
+    if (L.pose && !pose) continue;
     const el = document.createElement('span');
     el.className = `vlayer${L.sway ? ' vsway' : ''}`;
     const hgt = (L.w * L.vbH) / 100;                                      // layer height in body widths
