@@ -393,8 +393,8 @@ export const SPECIAL = [
       { d: 'M67 31a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0Z', fill: '#ffffff', stroke: '#c98a00' },
     ] },
   ] } },
-  // WEB HERO: red web-pattern mask, one arm up shooting a web, crouched stance. Its own pose ('hero').
-  { id: 'webhero', icon: '🕷️', name: 'Web Hero', price: 0, pose: 'hero', previewOnly: true, art: { layers: [
+  // WEB HERO: red web-pattern mask (no special pose, he moves like everybody else).
+  { id: 'webhero', icon: '🕷️', name: 'Web Hero', price: 0, art: { layers: [
     { z: 'front', anchor: 'top', x: 0, y: -0.03, w: 1.06, vbH: 100, parts: [
       { d: 'M14 0H86Q100 0 100 14V86Q100 100 86 100H14Q0 100 0 86V14Q0 0 14 0Z', fill: '#d62839', stroke: '#7a0f1b', lw: 3 },
       { d: 'M50 50L50 0M50 50L92 8M50 50L100 50M50 50L92 92M50 50L50 100M50 50L8 92M50 50L0 50M50 50L8 8', fill: 'none', stroke: '#6f0f1d', lw: 1.6 },
@@ -403,12 +403,6 @@ export const SPECIAL = [
       { d: 'M90 13C87 24 72 33 53 48C62 60 86 64 94 49C98 38 93 22 90 13Z', fill: '#0a0a0a' },
       { d: 'M11 33C22 34 34 41 42 48C34 57 15 59 10 48C8 42 9 37 11 33Z', fill: '#ffffff' },        // big white lenses slanting down toward the middle
       { d: 'M89 33C78 34 66 41 58 48C66 57 85 59 90 48C92 42 91 37 89 33Z', fill: '#ffffff' },
-    ] },
-    { z: 'front', pose: true, anchor: 'top', x: 1.35, y: -0.99, w: 0.8, vbH: 80, parts: [
-      { d: 'M0 80Q30 50 72 12', fill: 'none', stroke: '#6b7a99', lw: 5.5 },
-      { d: 'M0 80Q30 50 72 12', fill: 'none', stroke: '#ffffff', lw: 2.6 },
-      { d: 'M72 12L88.0 12.0M72 12L80.0 25.9M72 12L64.0 25.9M72 12L56.0 12.0M72 12L64.0 -1.9M72 12L80.0 -1.9M79.0 12.0Q76.3 14.5 75.5 18.1Q72.0 17.0 68.5 18.1Q67.7 14.5 65.0 12.0Q67.7 9.5 68.5 5.9Q72.0 7.0 75.5 5.9Q76.3 9.5 79.0 12.0ZM85.0 12.0Q80.0 16.6 78.5 23.3Q72.0 21.2 65.5 23.3Q64.0 16.6 59.0 12.0Q64.0 7.4 65.5 0.7Q72.0 2.8 78.5 0.7Q80.0 7.4 85.0 12.0Z', fill: 'none', stroke: '#6b7a99', lw: 3.6 },
-      { d: 'M72 12L88.0 12.0M72 12L80.0 25.9M72 12L64.0 25.9M72 12L56.0 12.0M72 12L64.0 -1.9M72 12L80.0 -1.9M79.0 12.0Q76.3 14.5 75.5 18.1Q72.0 17.0 68.5 18.1Q67.7 14.5 65.0 12.0Q67.7 9.5 68.5 5.9Q72.0 7.0 75.5 5.9Q76.3 9.5 79.0 12.0ZM85.0 12.0Q80.0 16.6 78.5 23.3Q72.0 21.2 65.5 23.3Q64.0 16.6 59.0 12.0Q64.0 7.4 65.5 0.7Q72.0 2.8 78.5 0.7Q80.0 7.4 85.0 12.0Z', fill: 'none', stroke: '#ffffff', lw: 1.6 },
     ] },
   ] } },
 ];

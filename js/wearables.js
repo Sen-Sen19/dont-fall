@@ -138,7 +138,7 @@ export function attachWear(vbody, id, preview = false) {
   for (const L of layers) {
     if (L.pose && !pose) continue;
     const el = document.createElement('span');
-    el.className = `vlayer${L.sway ? ' vsway' : ''}`;
+    el.className = `vlayer${L.sway ? ' vsway' : ''}${L.cls ? ' ' + L.cls : ''}`;
     const hgt = (L.w * L.vbH) / 100;                                      // layer height in body widths
     const topF = L.anchor === 'bottom' ? 1 + (L.y || 0) - hgt : L.anchor === 'head' ? HEAD_DROP + (L.y || 0) - hgt : (L.y || 0);
     el.style.cssText = `left:calc(${F} * ${(0.5 + L.x - L.w / 2).toFixed(3)});top:calc(${F} * ${topF.toFixed(3)});width:calc(${F} * ${L.w});`;
