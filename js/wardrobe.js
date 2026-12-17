@@ -1,17 +1,19 @@
 // Wardrobe screen: spend coins on hats and pick the one you wear. Everything is saved on this device.
 
 import { $, showScreen, toast } from './ui.js';
-import { WEARABLES, HAT_BY_ID } from './config.js';
-import { wearElement } from './wearables.js';
-import { getCoins, addCoins, ownsHat, equippedHat, equipHat, buyHat, redeemGift } from './wallet.js';
+import { WEARABLES, HAT_BY_ID, COLORS, getColor } from './config.js';
+import { wearElement, attachWear, wearPose } from './wearables.js';
+import { getCoins, addCoins, ownsHat, equippedHat, equipHat, buyHat, redeemGift, savedColor, saveColor } from './wallet.js';
 
 function renderPreview() {
   const hat = equippedHat();
   const box = $('#wd-preview');
   box.innerHTML = '<div class="vbody dn0"><i class="arm l"></i><i class="arm r"></i><div class="face ex0"></div></div><div class="vname">You</div>';
-  box.querySelector('.face').style.cssText = 'background:#a9d4f5;border-color:#7bb0dd';
-  box.querySelectorAll('.arm').forEach((a) => { a.style.background = '#7bb0dd'; });
-  if (hat) box.querySelector('.vbody').append(wearElement(hat));
+  const col = getColor(savedColor() || 'blue');
+  box.querySelector('.face').style.cssText = `background:${col.hex};border-color:${col.dark}`;
+  box.querySelectorAll('.arm').forEach((a) => { a.style.background = col.dark; });
+  box.classList.add('is-cheer');
+  if (hat) { attachWear(box.querySelector('.vbody'), hat); if (wearPose(hat)) box.classList.remove('is-cheer'); }
 }
 
 function card({ id, icon, name, price, art }) {
@@ -20,7 +22,7 @@ function card({ id, icon, name, price, art }) {
   const c = document.createElement('div');
   c.className = `hat-card${worn ? ' is-worn' : ''}`;
   c.innerHTML = '<div class="hat-ico"></div><div class="hat-name"></div><button class="btn btn-small" type="button"></button>';
-  if (art) { const w = wearElement(id); w.className = 'hat-art'; w.style.top = ''; c.querySelector('.hat-ico').append(w); }
+  if (art && !art.layers) { const w = wearElement(id); w.className = 'hat-art'; w.style.top = ''; c.querySelector('.hat-ico').append(w); }
   else c.querySelector('.hat-ico').textContent = icon;
   c.querySelector('.hat-name').textContent = name;
   const b = c.querySelector('button');
@@ -37,6 +39,7 @@ function card({ id, icon, name, price, art }) {
 
 // Hats, glasses and masks are ONE slot: wearing something from any tab takes off whatever was on before.
 const TABS = [
+  { cat: 'color', label: '🎨 Color' },
   { cat: 'hat', label: '🎩 Hats', none: 'No hat' },
   { cat: 'glasses', label: '🕶️ Glasses', none: 'No glasses' },
   { cat: 'mask', label: '🎭 Masks', none: 'No mask' },
@@ -59,6 +62,20 @@ function renderTabs() {
   });
 }
 
+function colorCard(color) {
+  const mine = savedColor() === color.id;
+  const c = document.createElement('div');
+  c.className = `hat-card${mine ? ' is-worn' : ''}`;
+  c.innerHTML = '<div class="hat-ico"><div class="wd-sw"></div></div><div class="hat-name"></div><button class="btn btn-small" type="button"></button>';
+  const sw = c.querySelector('.wd-sw');
+  sw.style.background = color.hex; sw.style.borderColor = color.dark;
+  c.querySelector('.hat-name').textContent = color.name;
+  const b = c.querySelector('button');
+  if (mine) { b.textContent = 'USING'; b.disabled = true; }
+  else { b.textContent = 'USE'; b.addEventListener('click', () => { saveColor(color.id); render(); }); }
+  return c;
+}
+
 function render() {
   $('#wd-coins').textContent = String(getCoins());
   renderPreview();
@@ -66,6 +83,7 @@ function render() {
   const grid = $('#hat-grid');
   grid.textContent = '';
   const t = TABS.find((x) => x.cat === tab);
+  if (tab === 'color') { COLORS.forEach((col) => grid.append(colorCard(col))); return; }
   grid.append(card({ id: '', icon: '🚫', name: t.none, price: 0 }));
   WEARABLES.filter((w) => w.cat === tab && (w.cat !== 'special' || ownsHat(w.id))).forEach((w) => grid.append(card(w)));
 }

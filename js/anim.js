@@ -3,7 +3,7 @@
 // Face and body animation are kept separate, so any expression can run with any movement.
 
 import { PSTATE, HAZARD, WORLD, PLATFORM_KIND, HAT_BY_ID, SPIRIT, getColor, isFaceItem } from './config.js';
-import { drawFaceItem, drawHeadArt } from './wearables.js';
+import { drawFaceItem, drawHeadArt, drawWearBack, wearPose } from './wearables.js';
 import { roundedRect } from './player.js';
 
 const INK = '#4b4358';
@@ -218,9 +218,12 @@ export class Animator {
 
     ctx.save();
     ctx.translate(px, py);
-    ctx.rotate(this.lean);
-    ctx.scale(sx, sy);
+    const steady = p.hat && wearPose(p.hat) ? 0.4 : 1;                          // a posed outfit stays more upright and steady
+    ctx.rotate(this.lean * steady);
+    ctx.scale(1 + (sx - 1) * steady, 1 + (sy - 1) * steady);
     const top = hanging ? 0 : -h;
+
+    if (p.hat) drawWearBack(ctx, p.hat, w, top, h, now);                       // cape: behind everything
 
     // legs (behind the body)
     if (hanging || this.scramble > 0.05) {
@@ -262,7 +265,7 @@ export class Animator {
       ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
       if (isFaceItem(p.hat)) {                                // glasses / mask: drawn over the face
         drawFaceItem(ctx, p.hat, w, top, h);
-      } else if (!drawHeadArt(ctx, p.hat, w, top, h)) {         // hat: sits on the head, tilts with the body
+      } else if (!drawHeadArt(ctx, p.hat, w, top, h, now, { color, hanging })) {         // hat: sits on the head, tilts with the body
         ctx.font = `${Math.round(w * 0.78)}px sans-serif`;
         ctx.fillText(it.icon, 0, top + h * 0.12);
       }

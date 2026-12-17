@@ -49,22 +49,86 @@ export function drawFaceItem(ctx, id, w, top, h) {
   }
 }
 
-// Canvas: a hat drawn as art (exclusive items). Same board as the glasses: 100 x 44, bottom edge on the head.
-export function drawHeadArt(ctx, id, w, top, h) {
+// ---- Layered outfits (exclusive items): cape behind, staff + tiara in front ----
+const HEAD_DROP = 0.12;   // how far a head layer sits down onto the head (in body heights)
+const layerTop = (L, w, top, h) => {
+  const hgt = (w * L.w * L.vbH) / 100;
+  if (L.anchor === 'bottom') return top + h + (L.y || 0) * w - hgt;
+  if (L.anchor === 'head') return top + h * HEAD_DROP + (L.y || 0) * w - hgt;
+  return top + (L.y || 0) * w;
+};
+
+function drawLayers(ctx, id, w, top, h, now, z) {
   const it = HAT_BY_ID[id];
-  if (!it || !it.art || !it.art.parts) return false;
-  const s = (w * it.size) / 100;
-  ctx.save();
-  ctx.translate(-50 * s, top + h * 0.2 - 44 * s);
-  ctx.scale(s, s);
-  ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  for (const part of it.art.parts) {
-    const p = new Path2D(part.d);
-    if (part.fill && part.fill !== 'none') { ctx.fillStyle = part.fill; ctx.fill(p); }
-    ctx.strokeStyle = part.stroke; ctx.stroke(p);
+  const layers = it && it.art && it.art.layers;
+  if (!layers) return false;
+  for (const L of layers) {
+    if ((z === 'back') !== (L.z === 'back')) continue;
+    const s = (w * L.w) / 100;
+    ctx.save();
+    ctx.translate(L.x * w, layerTop(L, w, top, h));
+    if (L.sway) ctx.rotate(Math.sin(now / 420) * 0.035);                 // the cape flutters a little
+    ctx.translate(-(w * L.w) / 2, 0);
+    ctx.scale(s, s);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for (const part of L.parts) {
+      const path = new Path2D(part.d);
+      ctx.globalAlpha = (part.alpha == null ? 1 : part.alpha) * (part.glow ? 0.75 + 0.25 * Math.sin(now / 260) : 1);
+      if (part.fill && part.fill !== 'none') { ctx.fillStyle = part.fill; ctx.fill(path); }
+      ctx.globalAlpha = 1;
+      if (part.stroke) { ctx.lineWidth = part.lw || 2.5; ctx.strokeStyle = part.stroke; ctx.stroke(path); }
+    }
+    ctx.restore();
   }
-  ctx.restore();
   return true;
+}
+export const drawWearBack = (ctx, id, w, top, h, now) => drawLayers(ctx, id, w, top, h, now, 'back');
+// An outfit can have its own POSE (it.pose): 'queen' = standing tall and still, one hand holding the staff.
+export const wearPose = (id) => (HAT_BY_ID[id] && HAT_BY_ID[id].pose) || '';
+
+// Canvas: the arms of a pose, drawn under the staff's hand. Only when she is standing (hanging uses the climbing arms).
+function drawPoseArms(ctx, pose, w, top, h, color) {
+  if (pose !== 'queen') return;
+  ctx.save();
+  ctx.strokeStyle = color.dark; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+  const hand = top + h - 0.49 * w;                       // where the staff's hand sits
+  ctx.beginPath(); ctx.moveTo(w / 2 - 2, top + h * 0.2); ctx.lineTo(w * 0.52, hand); ctx.stroke();          // right arm: holds the staff
+  ctx.beginPath(); ctx.moveTo(-w / 2 + 2, top + h * 0.42); ctx.lineTo(-w / 2 - 2, top + h * 0.74); ctx.stroke();   // left arm: relaxed at her side
+  ctx.restore();
+}
+
+// Returns true when the item is a layered outfit (so the caller skips the emoji).
+export function drawHeadArt(ctx, id, w, top, h, now = 0, opts = {}) {
+  if (opts.color && !opts.hanging) drawPoseArms(ctx, wearPose(id), w, top, h, opts.color);
+  return drawLayers(ctx, id, w, top, h, now, 'front');
+}
+
+// DOM: put an item on a .vbody. Cape layers go FIRST (so they paint behind the face), the rest on top.
+export function attachWear(vbody, id) {
+  const it = HAT_BY_ID[id];
+  if (!it) return;
+  const layers = it.art && it.art.layers;
+  if (it.pose) {                                                           // a pose stands still: no dance
+    vbody.classList.add(`pose-${it.pose}`);
+    vbody.classList.forEach((c) => { if (/^dn\d$/.test(c)) vbody.classList.remove(c); });
+    vbody.style.animationDelay = '';
+  }
+  if (!layers) { vbody.append(wearElement(id)); return; }
+  const F = 'var(--f, 40px)';
+  for (const L of layers) {
+    const el = document.createElement('span');
+    el.className = `vlayer${L.sway ? ' vsway' : ''}`;
+    const hgt = (L.w * L.vbH) / 100;                                      // layer height in body widths
+    const topF = L.anchor === 'bottom' ? 1 + (L.y || 0) - hgt : L.anchor === 'head' ? HEAD_DROP + (L.y || 0) - hgt : (L.y || 0);
+    el.style.cssText = `left:calc(${F} * ${(0.5 + L.x - L.w / 2).toFixed(3)});top:calc(${F} * ${topF.toFixed(3)});width:calc(${F} * ${L.w});`;
+    const parts = L.parts.map((q) => {
+      const cls = q.glow ? ' class="wglow"' : '';
+      const fill = q.fill || 'none';
+      return `<path${cls} d="${q.d}" fill="${fill}"${q.alpha != null ? ` fill-opacity="${q.alpha}"` : ''}${q.stroke ? ` stroke="${q.stroke}" stroke-width="${q.lw || 2.5}"` : ''}/>`;
+    }).join('');
+    el.innerHTML = `<svg viewBox="0 0 100 ${L.vbH}" style="display:block;width:100%;height:auto;overflow:visible" stroke-linejoin="round" stroke-linecap="round">${parts}</svg>`;
+    if (L.z === 'back') vbody.prepend(el); else vbody.append(el);
+  }
 }
 
 // DOM: the little element that goes inside .vbody (hat = .vhat, glasses / mask = .vface).
@@ -74,7 +138,7 @@ export function wearElement(id) {
   const el = document.createElement('span');
   if (!isFaceItem(id)) {
     el.className = 'vhat';
-    if (it.art && it.art.parts) {
+    if (it.art && it.art.parts) {   // (old single-drawing hats)
       el.style.top = '-34%';
       el.innerHTML = `<svg viewBox="0 0 100 44" style="display:block;width:calc(var(--f, 40px) * ${it.size});height:auto;overflow:visible"><g stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">${it.art.parts.map((q) => `<path d="${q.d}" fill="${q.fill}" stroke="${q.stroke}"/>`).join('')}</g></svg>`;
     } else el.textContent = it.icon;

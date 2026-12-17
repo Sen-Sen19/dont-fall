@@ -24,6 +24,17 @@ export const COLORS = [
   { id: 'pink',   name: 'Pastel Pink',   hex: '#f7bad8', dark: '#d681ac' },
   { id: 'orange', name: 'Pastel Orange', hex: '#f8caa0', dark: '#d9964f' },
   { id: 'cyan',   name: 'Pastel Cyan',   hex: '#a6e6ec', dark: '#5fb9c3' },
+  // extra colours (picked in the Wardrobe; several players may share a colour)
+  { id: 'sky',    name: 'Sky',           hex: '#9fd8ff', dark: '#5aa6dd' },
+  { id: 'mint',   name: 'Mint',          hex: '#b9f0d4', dark: '#72c79c' },
+  { id: 'lime',   name: 'Lime',          hex: '#d7ef9b', dark: '#a3c24e' },
+  { id: 'coral',  name: 'Coral',         hex: '#f59d8c', dark: '#d2644f' },
+  { id: 'lilac',  name: 'Lilac',         hex: '#e2b6f5', dark: '#b27fcc' },
+  { id: 'peach',  name: 'Peach',         hex: '#fcd5c0', dark: '#dba083' },
+  { id: 'teal',   name: 'Teal',          hex: '#86d6c9', dark: '#46a595' },
+  { id: 'gold',   name: 'Gold',          hex: '#f5d76e', dark: '#c9a227' },
+  { id: 'grey',   name: 'Silver',        hex: '#d4d9e2', dark: '#9aa3b4' },
+  { id: 'rose',   name: 'Rose',          hex: '#f2a0c0', dark: '#c9628b' },
 ];
 
 export const COLOR_BY_ID = Object.fromEntries(COLORS.map((c) => [c.id, c]));
@@ -354,14 +365,33 @@ MASKS.forEach((m) => { m.cat = 'mask'; });
 // then show up in a "Special" tab. Everybody in a match can SEE them, but nobody can buy them.
 // parts = a drawing on a 100 x 44 board (bottom edge sits on the head).
 export const SPECIAL = [
-  { id: 'royal', name: 'Royal Tiara', price: 0, size: 0.92, art: { parts: [
-    { d: 'M6 40L10 12L30 27L50 4L70 27L90 12L94 40Z', fill: '#ffd23f', stroke: '#c98a00' },
-    { d: 'M6 40H94', fill: 'none', stroke: '#c98a00' },
-    { d: 'M44 14a6 6 0 1 0 12 0a6 6 0 1 0 -12 0Z', fill: '#ff4d8d', stroke: '#c0245f' },
-    { d: 'M5 13a5 5 0 1 0 10 0a5 5 0 1 0 -10 0Z', fill: '#6ee7ff', stroke: '#1d9bb8' },
-    { d: 'M85 13a5 5 0 1 0 10 0a5 5 0 1 0 -10 0Z', fill: '#6ee7ff', stroke: '#1d9bb8' },
-    { d: 'M26 31a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0Z', fill: '#ffffff', stroke: '#c98a00' },
-    { d: 'M67 31a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0Z', fill: '#ffffff', stroke: '#c98a00' },
+  // A whole outfit: cape (behind her), tiara (on the head) and a staff in her hand.
+  // Each layer is a drawing on a board 100 wide x vbH tall. w = width in body widths, x = centre (0 = middle of the body),
+  // anchor: 'bottom' = bottom edge on the ground, 'head' = bottom edge on the top of the head, 'top' = y counted from the top.
+  // z: 'back' is drawn behind the body, 'front' on top of it.
+  { id: 'royal', icon: '👸', name: "Queen's Regalia", price: 0, pose: 'queen', art: { layers: [
+    { z: 'back', anchor: 'bottom', x: 0, y: 0.02, w: 1.5, vbH: 63, sway: true, parts: [
+      { d: 'M30 0H70L97 54Q87 63 75 56Q62 63 50 56Q38 63 25 56Q13 63 3 54Z', fill: '#c0264b', stroke: '#7d1230', lw: 2.5 },
+      { d: 'M38 0H62L78 50Q50 60 22 50Z', fill: '#e8587a', alpha: 0.55 },
+      { d: 'M3 54Q13 63 25 56Q38 63 50 56Q62 63 75 56Q87 63 97 54', fill: 'none', stroke: '#ffd23f', lw: 3.5 },
+    ] },
+    { z: 'front', anchor: 'bottom', x: 0.52, y: 0.02, w: 0.3, vbH: 500, parts: [
+      { d: 'M2 70a48 48 0 1 0 96 0a48 48 0 1 0 -96 0Z', fill: '#ff9ec4', alpha: 0.45, glow: true },
+      { d: 'M45 120H55V500H45Z', fill: '#d9a21b', stroke: '#8a5a00', lw: 8 },
+      { d: 'M14 96Q50 134 86 96L80 124Q50 154 20 124Z', fill: '#ffd23f', stroke: '#8a5a00', lw: 8 },
+      { d: 'M6 66a44 44 0 1 0 88 0a44 44 0 1 0 -88 0Z', fill: '#ff4d8d', stroke: '#c0245f', lw: 8 },
+      { d: 'M30 50a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z', fill: '#ffffff', alpha: 0.85 },
+      { d: 'M24 330a26 26 0 1 0 52 0a26 26 0 1 0 -52 0Z', fill: '#ffe0bd', stroke: '#d9a679', lw: 8 },
+    ] },
+    { z: 'front', anchor: 'head', x: 0, y: 0, w: 0.92, vbH: 44, parts: [
+      { d: 'M6 40L10 12L30 27L50 4L70 27L90 12L94 40Z', fill: '#ffd23f', stroke: '#c98a00' },
+      { d: 'M6 40H94', fill: 'none', stroke: '#c98a00' },
+      { d: 'M44 14a6 6 0 1 0 12 0a6 6 0 1 0 -12 0Z', fill: '#ff4d8d', stroke: '#c0245f' },
+      { d: 'M5 13a5 5 0 1 0 10 0a5 5 0 1 0 -10 0Z', fill: '#6ee7ff', stroke: '#1d9bb8' },
+      { d: 'M85 13a5 5 0 1 0 10 0a5 5 0 1 0 -10 0Z', fill: '#6ee7ff', stroke: '#1d9bb8' },
+      { d: 'M26 31a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0Z', fill: '#ffffff', stroke: '#c98a00' },
+      { d: 'M67 31a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0Z', fill: '#ffffff', stroke: '#c98a00' },
+    ] },
   ] } },
 ];
 SPECIAL.forEach((x) => { x.cat = 'special'; });

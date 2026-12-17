@@ -941,6 +941,15 @@ body.match-over .touch-controls, body.match-over .hud-bottom, body.match-over .e
 .btn-yellow { --btn-bg: var(--yellow); --btn-edge: var(--yellow-d); }
 .coin-chip { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: rgba(255,255,255,0.7); font-size: 0.8em; }
 .vhat { position: absolute; left: 50%; top: -40%; transform: translateX(-50%) rotate(-6deg); font-size: calc(var(--f, 40px) * 0.8); line-height: 1; pointer-events: none; z-index: 2; }
+/* ---- poses: an outfit with a pose stands still; the arms take the pose ---- */
+.pose-queen .arm { animation: none !important; }
+.pose-queen .arm.r { right: -10%; top: 16%; height: 38%; transform: rotate(-3deg); }   /* holds the staff */
+.pose-queen .arm.l { transform: rotate(5deg); }                                        /* relaxed at her side */
+.vlayer { position: absolute; pointer-events: none; }
+.vlayer.vsway { transform-origin: 50% 0; animation: cape-sway 2.4s ease-in-out infinite alternate; }
+@keyframes cape-sway { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
+.wglow { animation: wglow 1.6s ease-in-out infinite alternate; }
+@keyframes wglow { from { opacity: 0.35; } to { opacity: 0.9; } }
 .vface { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: calc(var(--f, 40px) * 0.8); line-height: 1; pointer-events: none; z-index: 2; }   /* glasses / masks sit on the face */
 .vchar .vbody { --f: clamp(24px, 6cqw, 52px); }
 .vchar.has-hat .vcrown { margin-bottom: calc(clamp(24px, 6cqw, 52px) * 0.42 - 0.6cqw); }   /* crown floats above the hat */
@@ -965,6 +974,7 @@ body.match-over .touch-controls, body.match-over .hud-bottom, body.match-over .e
 .hat-card { display: grid; justify-items: center; gap: 6px; padding: 10px 8px; background: var(--panel); border: 2px solid var(--border); border-radius: var(--radius-lg); }
 .hat-card.is-worn { border-color: var(--green-d); background: #effaf1; }
 .hat-ico { font-size: 2.4rem; line-height: 1; }
+.wd-sw { width: 44px; height: 44px; border: 3px solid; border-radius: 22%; }
 .hat-art svg { width: 70px !important; }
 .hat-name { font-weight: 700; font-size: 0.9rem; }
 .hat-card .btn:disabled { opacity: 0.55; cursor: not-allowed; }

@@ -4,7 +4,7 @@
 import { settings } from './settings.js';
 import { $ } from './ui.js';
 import { GAME, QUAKE, PSTATE, EMOTES, AWARDS, HAT_BY_ID, getColor, isHeadHat } from './config.js';
-import { wearElement } from './wearables.js';
+import { attachWear, wearPose } from './wearables.js';
 import { payouts, addCoins, getCoins } from './wallet.js';
 
 const BEST_KEY = 'dontfall.bestStage';   // best number of stages the team cleared on this device
@@ -261,10 +261,11 @@ export class Hud {
     const vc = d.querySelector('.vcoins');
     if (coins > 0) vc.textContent = `+${coins} 🪙`; else vc.remove();
     if (p.hat && HAT_BY_ID[p.hat]) {                               // hat on top of the square (crown floats above it)
-      d.querySelector('.vbody').append(wearElement(p.hat));
+      attachWear(d.querySelector('.vbody'), p.hat);
       if (isHeadHat(p.hat)) d.classList.add('has-hat');                // crown floats above a hat (not above glasses / masks)
     }
-    if (cheer) {                                   // every cheerer gets their own dance (dn0..dn5) and timing
+    if (cheer && wearPose(p.hat)) d.classList.remove('is-cheer');             // a posed outfit stands still and proud
+    else if (cheer) {                                   // every cheerer gets their own dance (dn0..dn5) and timing
       const body = d.querySelector('.vbody');
       body.classList.add(`dn${(this._cheerN = (this._cheerN || 0) + 1) % 6}`);
       body.style.animationDelay = `${-((this._cheerN * 0.37) % 1.2).toFixed(2)}s`;

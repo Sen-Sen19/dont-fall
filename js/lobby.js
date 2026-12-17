@@ -4,7 +4,7 @@
 // Clients only send requests (hello, setColor, setReady).
 // The host checks each request and sends the new lobby state to everyone.
 
-import { equippedHat } from './wallet.js';
+import { equippedHat, savedColor } from './wallet.js';
 import {
   MAX_PLAYERS, MIN_READY_TO_START, NAME_MAX_LENGTH, COLORS, COLOR_BY_ID,
   MSG, HAT_BY_ID, HATS, HELLO_TIMEOUT_MS, CONNECT_TIMEOUT_MS,
@@ -77,7 +77,7 @@ export class Lobby {
     this.localId = this.net.localId;
     this.hostId = this.localId;
     this.roomCode = code;
-    this.players = [this._newPlayer(this.localId, name, equippedHat())];
+    this.players = [this._newPlayer(this.localId, name, equippedHat(), savedColor())];
     this.isPublic = !!isPublic && this.net.via === 'local';
     this._publish();
     this.onChange();
@@ -91,7 +91,7 @@ export class Lobby {
     this.isHost = true;
     this.localId = 'solo-me';
     this.hostId = this.localId;
-    this.players = [this._newPlayer(this.localId, name, equippedHat())];
+    this.players = [this._newPlayer(this.localId, name, equippedHat(), savedColor())];
     this.players[0].ready = true;
     for (let i = 1; i <= Math.min(bots, MAX_PLAYERS - 1); i++) {
       this.players.push({ ...this._newPlayer(`bot-${i}`, `Bot ${i}`, i % 3 ? HATS[(i * 2) % HATS.length].id : ''), ready: true, bot: true });
@@ -120,7 +120,7 @@ export class Lobby {
         reject: (err) => { clearTimeout(timer); this._pendingJoin = null; reject(err); },
       };
     });
-    this.net.sendToHost({ type: MSG.HELLO, name, hat: equippedHat(), token: rejoinToken() });
+    this.net.sendToHost({ type: MSG.HELLO, name, hat: equippedHat(), color: savedColor(), token: rejoinToken() });
     await accepted;
     try { localStorage.setItem('dontfall.lastRoom', code); } catch { /* private mode */ }
   }
@@ -232,12 +232,12 @@ export class Lobby {
 
   // ---------- Host: handling requests ----------
 
-  _newPlayer(id, name, hat = '') {
+  _newPlayer(id, name, hat = '', color = '') {
     return {
       id,
       hat: HAT_BY_ID[hat] ? hat : '',
       name: this._uniqueName(this._cleanName(name)),
-      colorId: this._firstFreeColor(),
+      colorId: COLOR_BY_ID[color] ? color : this._firstFreeColor(),   // the colour from the player's Wardrobe (sharing is fine)
       ready: false,
     };
   }
@@ -297,7 +297,7 @@ export class Lobby {
     if (this.started) return this._reject(from, 'That game has already started.');
     if (this.isFull) return this._reject(from, 'This lobby is full.');
     this.tokens.set(from, token);
-    this.players.push(this._newPlayer(from, msg.name, msg.hat));
+    this.players.push(this._newPlayer(from, msg.name, msg.hat, msg.color));
     this._broadcastState();
   }
 
@@ -307,8 +307,7 @@ export class Lobby {
     const roster = this.matchOver ? null : this.onRejoin(old.id, from);   // before the player list changes
     this.gone.delete(token);
     this.tokens.set(from, token);
-    const colorId = this.colorOwner(old.colorId) ? this._firstFreeColor() : old.colorId;
-    this.players.push({ ...old, id: from, colorId, ready: false });
+    this.players.push({ ...old, id: from, ready: false });
     this._broadcastState();
     if (roster) this.net.sendTo(from, { type: MSG.START_GAME, players: roster });
   }

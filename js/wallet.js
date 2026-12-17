@@ -1,8 +1,8 @@
 // Coins and hats, kept on THIS device only (localStorage). Nothing is sent anywhere.
 
-import { HAT_BY_ID, COINS, GIFT_CODES } from './config.js';
+import { HAT_BY_ID, COINS, GIFT_CODES, COLOR_BY_ID } from './config.js';
 
-const K = { coins: 'dontfall.coins', owned: 'dontfall.hats', worn: 'dontfall.hat' };
+const K = { coins: 'dontfall.coins', owned: 'dontfall.hats', worn: 'dontfall.hat', color: 'dontfall.color' };
 const read = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode: nothing is saved */ } };
 
@@ -51,3 +51,6 @@ export function redeemGift(code) {
   write(K.worn, id);
   return id;
 }
+// ---- Character colour: chosen in the Wardrobe, free, kept on THIS device. '' = never chosen (the lobby picks one). ----
+export function savedColor() { const id = read(K.color, ''); return COLOR_BY_ID[id] ? id : ''; }
+export function saveColor(id) { if (COLOR_BY_ID[id]) write(K.color, id); return savedColor(); }
